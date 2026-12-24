@@ -34,6 +34,14 @@ export function createFormatters(locale: Locale) {
     year: "numeric",
     timeZone,
   });
+  const dateTime = new Intl.DateTimeFormat(tag, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  });
   const month = new Intl.DateTimeFormat(tag, { month: "short", timeZone });
 
   return {
@@ -47,6 +55,7 @@ export function createFormatters(locale: Locale) {
     /** Signed change, given as a ratio: 0.082 becomes +8.2% */
     change: (ratio: number) => percent.format(ratio),
     date: (iso: string) => date.format(new Date(iso)),
+    dateTime: (iso: string) => dateTime.format(new Date(iso)),
     month: (iso: string) => month.format(new Date(iso)),
   };
 }

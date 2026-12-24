@@ -11,8 +11,7 @@ export class ApiError extends Error {
 
 type Options = { method?: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown };
 
-/** Calls the API from the browser and returns its `data`. */
-export async function api<Data = void>(path: string, { method = "GET", body }: Options = {}) {
+async function request(path: string, { method = "GET", body }: Options) {
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
@@ -28,5 +27,18 @@ export async function api<Data = void>(path: string, { method = "GET", body }: O
     const payload = await response.json().catch(() => null);
     throw new ApiError(payload?.error?.code ?? "INTERNAL_ERROR", response.status);
   }
-  return (response.status === 204 ? undefined : (await response.json()).data) as Data;
+  return response.status === 204 ? undefined : response.json();
+}
+
+/** Calls the API from the browser and returns its `data`. */
+export async function api<Data = void>(path: string, options: Options = {}) {
+  return (await request(path, options))?.data as Data;
+}
+
+export type Page<Row> = { rows: Row[]; page: number; pageSize: number; total: number };
+
+/** One page of a list. */
+export async function apiPage<Row>(path: string): Promise<Page<Row>> {
+  const { data, meta } = await request(path, {});
+  return { rows: data, ...meta };
 }

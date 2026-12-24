@@ -84,6 +84,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+@utility modal {
+  &::backdrop {
+    background: rgb(0 0 0 / 0.5);
+  }
+}
+
 @utility drawer {
   translate: -100% 0;
   transition:

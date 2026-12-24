@@ -10,6 +10,14 @@ export type ErrorCode =
   | "FORBIDDEN"
   | "NOT_FOUND"
   | "CONFLICT"
+  | "EMAIL_TAKEN"
+  | "NAME_TAKEN"
+  | "ROLE_IN_USE"
+  | "BUILT_IN_ROLE"
+  | "OWN_ACCOUNT"
+  | "LAST_ADMIN"
+  | "LINK_INVALID"
+  | "WRONG_PASSWORD"
   | "INTERNAL_ERROR";
 
 export class AppError extends Error {

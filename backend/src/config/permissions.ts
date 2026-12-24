@@ -1,5 +1,5 @@
 /** Every action the SRD lists, per module. "create" also covers editing a draft. */
-const actions = {
+export const permissionActions = {
   dashboard: ["view"],
   dealers: ["view", "create", "export"],
   orders: ["view", "create", "approve", "export"],
@@ -27,11 +27,11 @@ const actions = {
   profit: ["view"],
 } as const;
 
-type Actions = typeof actions;
+type Actions = typeof permissionActions;
 
 export type Permission = { [M in keyof Actions]: `${M}.${Actions[M][number]}` }[keyof Actions];
 
-export const allPermissions = Object.entries(actions).flatMap(([module, names]) =>
+export const allPermissions = Object.entries(permissionActions).flatMap(([module, names]) =>
   names.map((name) => `${module}.${name}` as Permission),
 );
 

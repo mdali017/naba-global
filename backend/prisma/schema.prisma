@@ -37,7 +37,8 @@ model User {
   name         String
   /// Always stored trimmed and in lower case.
   email        String   @unique
-  passwordHash String   @map("password_hash")
+  /// Empty until the user opens their link and chooses a password.
+  passwordHash String?  @map("password_hash")
   isActive     Boolean  @default(true) @map("is_active")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -80,8 +81,9 @@ model Membership {
   company  Company   @relation(fields: [companyId], references: [id])
   user     User      @relation(fields: [userId], references: [id])
   // Includes company_id, so a member can never hold another company's role.
-  role     Role      @relation(fields: [companyId, roleId], references: [companyId, id])
-  sessions Session[]
+  role         Role          @relation(fields: [companyId, roleId], references: [companyId, id])
+  sessions     Session[]
+  passwordLink PasswordLink?
 
   @@unique([companyId, userId])
   @@index([userId])
@@ -106,6 +108,22 @@ model Session {
   @@index([companyId, userId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+/// Lets a user choose a password once, for a new account or a reset. A new link replaces the old one.
+model PasswordLink {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  /// SHA-256 of the secret in the link.
+  tokenHash String   @unique @map("token_hash")
+  companyId String   @map("company_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  membership Membership @relation(fields: [companyId, userId], references: [companyId, userId], onDelete: Cascade)
+
+  @@unique([companyId, userId])
+  @@map("password_links")
 }
 
 /// Append only. A database trigger rejects updates and deletes.

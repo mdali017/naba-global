@@ -5,6 +5,7 @@ import type { ComponentProps } from "react";
 const variants = {
   primary: "bg-primary text-on-primary hover:bg-primary-hover",
   secondary: "border border-border bg-surface text-text hover:bg-surface-hover",
+  danger: "border border-border bg-surface text-danger hover:bg-danger-soft",
 };
 
 type Variant = keyof typeof variants;

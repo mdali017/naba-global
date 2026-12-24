@@ -75,3 +75,58 @@ export async function touchSession(id: string) {
 export async function deleteSession(db: Db, id: string) {
   await db.session.deleteMany({ where: { id } });
 }
+
+export async function findPasswordHash(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { passwordHash: true },
+  });
+  return user?.passwordHash ?? undefined;
+}
+
+/** Saves the new password and ends every session of the user, except the one given. */
+export async function savePassword(
+  db: Db,
+  userId: string,
+  passwordHash: string,
+  keepSessionId?: string,
+) {
+  await db.user.update({ where: { id: userId }, data: { passwordHash } });
+  await db.session.deleteMany({ where: { userId, id: { not: keepSessionId } } });
+}
+
+type NewPasswordLink = { companyId: string; userId: string; tokenHash: string; expiresAt: Date };
+
+export async function replacePasswordLink(db: Db, link: NewPasswordLink) {
+  const { companyId, userId, tokenHash, expiresAt } = link;
+  await db.passwordLink.upsert({
+    where: { companyId_userId: { companyId, userId } },
+    create: link,
+    update: { tokenHash, expiresAt, createdAt: new Date() },
+  });
+}
+
+/** Only a link that has not expired and whose user still has access. */
+export async function findPasswordLink(tokenHash: string) {
+  const link = await prisma.passwordLink.findFirst({
+    where: {
+      tokenHash,
+      expiresAt: { gt: new Date() },
+      membership: { isActive: true, user: { isActive: true }, company: { status: "ACTIVE" } },
+    },
+    select: {
+      companyId: true,
+      userId: true,
+      membership: { select: { user: { select: { name: true, email: true } } } },
+    },
+  });
+  return link && { companyId: link.companyId, userId: link.userId, ...link.membership.user };
+}
+
+/** Removes the link. False when another request used or replaced it first. */
+export async function usePasswordLink(db: Db, tokenHash: string) {
+  const { count } = await db.passwordLink.deleteMany({
+    where: { tokenHash, expiresAt: { gt: new Date() } },
+  });
+  return count === 1;
+}

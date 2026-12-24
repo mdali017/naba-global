@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { canOpen, findNavLink } from "@/components/layout/nav-items";
 import { MessagePage } from "@/components/shared/message-page";
+import { NoAccess } from "@/components/shared/no-access";
 import { PageHeader } from "@/components/shared/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { requireSession } from "@/lib/session";
@@ -26,13 +27,14 @@ export default async function UnbuiltModulePage({ params }: Props) {
   const navT = await getTranslations("Nav");
   const t = await getTranslations("ModulePage");
   const allowed = canOpen(link, (await requireSession()).permissions);
+  if (!allowed) return <NoAccess title={navT(link.label)} />;
 
   return (
     <>
       <PageHeader title={navT(link.label)} />
       <MessagePage
-        title={t(allowed ? "notBuiltTitle" : "noAccessTitle")}
-        text={allowed ? t("notBuiltText", { phase: link.phase }) : t("noAccessText")}
+        title={t("notBuiltTitle")}
+        text={t("notBuiltText", { phase: link.phase })}
         action={
           <ButtonLink variant="secondary" href="/">
             {t("backToDashboard")}

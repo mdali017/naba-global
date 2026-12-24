@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { LoginScreen } from "@/features/auth/login-screen";
+import { AuthScreen } from "@/features/auth/auth-screen";
+import { LoginForm } from "@/features/auth/login-form";
 import { getPreferences } from "@/lib/preferences-server";
 import { safePath } from "@/lib/safe-path";
 import { getSession } from "@/lib/session";
@@ -16,6 +17,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   // If the API is down, still show the form: signing in will explain the problem.
   if (await getSession().catch(() => null)) redirect(next);
 
-  const { theme } = await getPreferences();
-  return <LoginScreen next={next} initialTheme={theme} />;
+  const t = await getTranslations("Login");
+  return (
+    <AuthScreen title={t("title")} initialTheme={(await getPreferences()).theme}>
+      <LoginForm next={next} />
+    </AuthScreen>
+  );
 }

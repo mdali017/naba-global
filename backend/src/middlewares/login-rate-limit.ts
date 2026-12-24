@@ -1,5 +1,6 @@
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { AppError } from "../lib/errors.js";
+import { currentAuth } from "./authenticate.js";
 
 const shared = {
   windowMs: 15 * 60_000,
@@ -9,6 +10,13 @@ const shared = {
   handler: (_req, _res, next) =>
     next(new AppError(429, "TOO_MANY_ATTEMPTS", "Too many failed sign-ins, try again later")),
 } satisfies Parameters<typeof rateLimit>[0];
+
+/** Use after `authenticate`. Stops someone at an open session from guessing the current password. */
+export const passwordChangeRateLimit = rateLimit({
+  ...shared,
+  limit: 8,
+  keyGenerator: (req) => currentAuth(req).userId,
+});
 
 /** Counts failed sign-ins only: per account from one address, and per address overall. */
 export const loginRateLimit = [

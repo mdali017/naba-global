@@ -1,9 +1,26 @@
 import { Router } from "express";
-import { authenticate, currentAuth, requirePermission } from "../../middlewares/authenticate.js";
-import { listRoles } from "./roles.service.js";
+import { authenticate, requirePermission } from "../../middlewares/authenticate.js";
+import { validateBody } from "../../middlewares/validate-body.js";
+import { validateId } from "../../middlewares/validate-id.js";
+import {
+  createRole,
+  deleteRole,
+  getRole,
+  listPermissions,
+  listRoles,
+  updateRole,
+} from "./roles.controller.js";
+import { roleSchema } from "./roles.schema.js";
 
 export const rolesRoutes = Router();
 
-rolesRoutes.get("/", authenticate, requirePermission("users.view"), async (req, res) => {
-  res.json({ data: await listRoles(currentAuth(req).companyId) });
-});
+const view = requirePermission("users.view");
+const manage = requirePermission("users.create");
+
+rolesRoutes.use(authenticate);
+rolesRoutes.get("/", view, listRoles);
+rolesRoutes.get("/permissions", view, listPermissions);
+rolesRoutes.get("/:id", view, validateId, getRole);
+rolesRoutes.post("/", manage, validateBody(roleSchema), createRole);
+rolesRoutes.patch("/:id", manage, validateId, validateBody(roleSchema), updateRole);
+rolesRoutes.delete("/:id", manage, validateId, deleteRole);

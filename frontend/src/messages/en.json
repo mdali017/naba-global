@@ -12,7 +12,8 @@
     "useDarkTheme": "Switch to dark mode",
     "useLightTheme": "Switch to light mode",
     "accountMenu": "Account menu of {name}",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "changePassword": "Change password"
   },
   "Nav": {
     "dashboard": "Dashboard",
@@ -131,6 +132,118 @@
     "FORBIDDEN": "You do not have permission to do this.",
     "VALIDATION_FAILED": "Some of the details are not valid. Check them and try again.",
     "NETWORK_ERROR": "No connection. Check your internet and try again.",
-    "INTERNAL_ERROR": "The server had a problem. Try again in a moment."
+    "INTERNAL_ERROR": "The server had a problem. Try again in a moment.",
+    "NOT_FOUND": "This was not found. It may have been removed.",
+    "CONFLICT": "This is not possible right now. Reload the page and try again.",
+    "EMAIL_TAKEN": "This email already has an account.",
+    "NAME_TAKEN": "Another role already has this name.",
+    "ROLE_IN_USE": "Some users still have this role. Give them another role first.",
+    "BUILT_IN_ROLE": "This part of a built-in role cannot be changed.",
+    "OWN_ACCOUNT": "You cannot do this to your own account.",
+    "LAST_ADMIN": "The company needs at least one active admin.",
+    "LINK_INVALID": "This link has expired or was already used. Ask your company admin for a new one.",
+    "WRONG_PASSWORD": "Your current password is wrong."
+  },
+  "Common": {
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "close": "Close",
+    "back": "Back",
+    "edit": "Edit",
+    "done": "Done",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "List": {
+    "search": "Search",
+    "all": "All",
+    "sortBy": "Sort by",
+    "clearFilters": "Clear filters",
+    "noMatches": "Nothing matches your search or filters.",
+    "loading": "Loading…",
+    "pages": "Pages",
+    "range": "{from}–{to} of {total}",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "Users": {
+    "usersTab": "Users",
+    "rolesTab": "Roles",
+    "addUser": "Add user",
+    "editUser": "Edit {name}",
+    "searchHint": "Name or email",
+    "name": "Name",
+    "email": "Email",
+    "emailHint": "They sign in with this email.",
+    "role": "Role",
+    "chooseRole": "Choose a role",
+    "ownRoleHint": "Another admin has to change your role.",
+    "status": "Status",
+    "added": "Added",
+    "actions": "Actions",
+    "sort": {
+      "name:asc": "Name, A to Z",
+      "name:desc": "Name, Z to A",
+      "createdAt:desc": "Newest first",
+      "createdAt:asc": "Oldest first",
+      "role:asc": "Role"
+    },
+    "access": "Access",
+    "newLink": "New password link",
+    "activate": "Activate",
+    "deactivate": "Deactivate",
+    "deactivateTitle": "Deactivate {name}?",
+    "deactivateText": "They are signed out at once and cannot sign in again until you activate them. Their past work stays on record.",
+    "linkTitle": "Password link for {name}",
+    "linkText": "Send this link to them yourself. They use it to choose their own password. It works once and expires on {expires}. It cannot be shown again after you close this window.",
+    "link": "Link"
+  },
+  "UserStatus": {
+    "active": "Active",
+    "invited": "No password yet",
+    "inactive": "Inactive"
+  },
+  "RolePages": {
+    "role": "Role",
+    "name": "Role name",
+    "type": "Type",
+    "builtIn": "Built-in",
+    "custom": "Custom",
+    "userCount": "Users",
+    "permissions": "Permissions",
+    "openRole": "Permissions of {name}",
+    "addRole": "Add role",
+    "builtInHint": "The name of a built-in role cannot be changed.",
+    "adminHint": "The company admin always has every permission, so the company cannot lock itself out.",
+    "beyondOwnHint": "This role has permissions you do not have, so you cannot change it.",
+    "delete": "Delete role",
+    "deleteTitle": "Delete {name}?",
+    "deleteText": "This cannot be undone. A role can only be deleted when no user has it."
+  },
+  "Permissions": {
+    "general": "General",
+    "modules": {
+      "cost": "Cost prices",
+      "profit": "Profit"
+    },
+    "actions": {
+      "view": "View",
+      "create": "Add and edit",
+      "approve": "Approve",
+      "post": "Post",
+      "reverse": "Reverse",
+      "export": "Export"
+    }
+  },
+  "Password": {
+    "setTitle": "Choose your password",
+    "new": "New password",
+    "current": "Current password",
+    "rule": "At least 10 characters.",
+    "saved": "Your password is saved. You can sign in now.",
+    "incompleteLink": "This link is not complete. Copy the whole link you received and open it again.",
+    "changeTitle": "Change password",
+    "changed": "Your password is changed. You are signed out on all other devices."
   }
 }

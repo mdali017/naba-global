@@ -6,6 +6,8 @@ export type Column<Row> = {
   header: string;
   cell: (row: Row) => ReactNode;
   align?: "start" | "end";
+  /** Keeps short values such as dates on one line. Columns aligned to the end always are. */
+  nowrap?: boolean;
 };
 
 type DataTableProps<Row> = {
@@ -65,7 +67,13 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, emptyText }: Da
                   <span aria-hidden className="shrink-0 font-sans font-normal text-muted @xl:hidden">
                     {column.header}
                   </span>
-                  <span className="min-w-0 text-right wrap-anywhere @xl:text-inherit">
+                  <span
+                    className={clsx(
+                      "min-w-0 text-right wrap-anywhere",
+                      column.align !== "end" && "@xl:text-left",
+                      (column.nowrap || column.align === "end") && "@xl:whitespace-nowrap",
+                    )}
+                  >
                     {column.cell(row)}
                   </span>
                 </td>

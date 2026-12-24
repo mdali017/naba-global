@@ -1,7 +1,7 @@
-import { createHash, randomBytes } from "node:crypto";
 import { AppError } from "../../lib/errors.js";
 import { verifyPassword } from "../../lib/password.js";
 import { prisma } from "../../lib/prisma.js";
+import { createToken, hashToken } from "../../lib/token.js";
 import { type RequestMeta, writeAudit } from "../../services/audit.service.js";
 import * as repository from "./auth.repository.js";
 import type { AuthContext } from "./auth.repository.js";
@@ -12,13 +12,12 @@ const idleLimit = 12 * 60 * minute;
 const touchInterval = 5 * minute;
 export const sessionLifetime = 7 * 24 * 60 * minute;
 
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 const idleSince = () => new Date(Date.now() - idleLimit);
 
 /** Returns the secret for the session cookie. Only its hash is stored. */
 export async function login({ email, password }: LoginInput, meta: RequestMeta) {
   const user = await repository.findUserByEmail(email);
-  const passwordMatches = await verifyPassword(password, user?.passwordHash);
+  const passwordMatches = await verifyPassword(password, user?.passwordHash ?? undefined);
   const membership = user?.memberships[0];
 
   if (!user || !passwordMatches) {
@@ -40,7 +39,7 @@ export async function login({ email, password }: LoginInput, meta: RequestMeta) 
     throw new AppError(403, "ACCOUNT_DISABLED", "This account has no active access");
   }
 
-  const token = randomBytes(32).toString("base64url");
+  const token = createToken();
   const { companyId } = membership;
 
   await prisma.$transaction(async (tx) => {

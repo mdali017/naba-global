@@ -1,8 +1,7 @@
 import { type SystemRole, systemRoles } from "../../config/permissions.js";
-import { Prisma } from "../../generated/prisma/client.js";
 import { AppError } from "../../lib/errors.js";
 import { hashPassword } from "../../lib/password.js";
-import { prisma } from "../../lib/prisma.js";
+import { isUniqueViolation, prisma } from "../../lib/prisma.js";
 import { type RequestMeta, writeAudit } from "../../services/audit.service.js";
 import type { NewCompany } from "./companies.schema.js";
 
@@ -45,7 +44,7 @@ export async function createCompany(input: NewCompany, meta?: RequestMeta) {
       return { company, admin };
     });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if (isUniqueViolation(error)) {
       throw new AppError(409, "CONFLICT", "This email already has an account");
     }
     throw error;

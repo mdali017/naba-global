@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { proof } from "./proof";
 import { sessionFile } from "./users";
 
 const widths = [320, 375, 768, 1024, 1440];
@@ -6,6 +7,10 @@ const pages = [
   { path: "/login", signedIn: false },
   { path: "/", signedIn: true },
   { path: "/orders", signedIn: true },
+  { path: "/set-password", signedIn: false },
+  { path: "/users", signedIn: true },
+  { path: "/users/roles", signedIn: true },
+  { path: "/users/roles/new", signedIn: true },
 ];
 
 async function open(page: Page, path: string, width: number, locale = "en") {
@@ -32,10 +37,11 @@ const findOverflow = (page: Page) =>
   });
 
 const findSmallTargets = (page: Page) =>
-  page.locator("a:visible, button:visible, input:visible, summary:visible").evaluateAll((items) =>
+  page.locator("a:visible, button:visible, input:visible, select:visible, summary:visible").evaluateAll((items) =>
     items
       .filter((item) => !item.matches(".sr-only"))
-      .filter((item) => item.getBoundingClientRect().height < 44)
+      // A label around a checkbox is part of its target.
+      .filter((item) => (item.closest("label") ?? item).getBoundingClientRect().height < 44)
       .map((item) => item.outerHTML.slice(0, 120)),
   );
 
@@ -55,6 +61,7 @@ for (const { path, signedIn } of pages) {
           await open(page, path, width, locale);
           await expect(page.locator("html")).toHaveAttribute("lang", locale);
           await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+          await expect(page.getByRole("main").getByRole("status")).toHaveCount(0);
 
           expect(await findOverflow(page)).toEqual([]);
           const scrollsSideways = await page.evaluate(
@@ -68,6 +75,35 @@ for (const { path, signedIn } of pages) {
     }
   });
 }
+
+test.describe("dialogs", () => {
+  test.use({ storageState: sessionFile("admin") });
+
+  for (const [locale, theme] of [["en", "light"], ["bn", "dark"]] as const) {
+    test(`fit the smallest phone in ${locale}, ${theme}`, async ({ page, baseURL }) => {
+      await page.context().addCookies([{ name: "naba_theme", value: theme, url: baseURL! }]);
+      await open(page, "/users", 320, locale);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.getByRole("main").getByRole("button", { name: /Test factory/ })).toBeVisible();
+      await proof(page, `phone/01-users-${locale}-${theme}`);
+      const dialog = page.getByRole("dialog");
+      const main = page.getByRole("main");
+
+      await main.getByRole("button", { name: /Add user|ইউজার যোগ করুন/ }).click();
+      await expect(dialog).toBeVisible();
+      await proof(page, `phone/02-add-user-${locale}-${theme}`);
+      expect(await findOverflow(page)).toEqual([]);
+      expect(await findSmallTargets(page)).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+
+      await main.getByRole("button", { name: /Test factory/ }).click();
+      await expect(dialog).toBeVisible();
+      await proof(page, `phone/03-edit-user-${locale}-${theme}`);
+      expect(await findOverflow(page)).toEqual([]);
+    });
+  }
+});
 
 test.describe("menu and settings", () => {
   test.use({ storageState: sessionFile("admin") });

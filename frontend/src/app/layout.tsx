@@ -3,6 +3,7 @@ import { Noto_Sans_Bengali, Poppins } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { getPreferences } from "@/lib/preferences-server";
+import { QueryProvider } from "@/lib/query-provider";
 import "@/styles/globals.css";
 
 const poppins = Poppins({
@@ -35,7 +36,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${poppins.variable} ${notoSansBengali.variable}`}
     >
       <body>
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider>
+          <QueryProvider>{children}</QueryProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

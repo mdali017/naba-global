@@ -4,6 +4,9 @@ import { apiUrl } from "@/lib/api-url";
 /** Names set by the API: the second one is used in production. */
 const sessionCookies = ["naba_session", "__Host-naba_session"];
 
+/** Pages that open without signing in. */
+const publicPaths = ["/login", "/set-password"];
+
 /**
  * Sends API calls to the backend, so the browser talks to one address only, and
  * sends visitors without a session cookie to sign in. The API checks the session itself.
@@ -16,7 +19,7 @@ export function proxy(request: NextRequest) {
   }
 
   const signedIn = sessionCookies.some((name) => request.cookies.has(name));
-  if (!signedIn && pathname !== "/login") {
+  if (!signedIn && !publicPaths.includes(pathname)) {
     const login = new URL("/login", request.url);
     if (pathname !== "/") login.searchParams.set("next", pathname + search);
     return NextResponse.redirect(login);

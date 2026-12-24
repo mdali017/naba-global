@@ -36,6 +36,7 @@ const textPairs = [
   ["success", "success-soft"],
   ["warning", "warning-soft"],
   ["danger", "danger-soft"],
+  ["danger", "surface"],
   ["info", "info-soft"],
   ["sidebar-text", "sidebar-hover"],
   ["sidebar-muted", "sidebar"],

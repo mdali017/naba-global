@@ -1,7 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { databaseSchema, readDatabaseUrl } from "../config/database-url.js";
 import { env } from "../config/env.js";
-import { type Prisma, PrismaClient } from "../generated/prisma/client.js";
+import { Prisma, PrismaClient } from "../generated/prisma/client.js";
 
 const { pool } = readDatabaseUrl(env.DATABASE_URL, env.DATABASE_CA_CERT);
 
@@ -16,3 +16,9 @@ export const prisma = new PrismaClient({
 
 /** The client, or the transaction the caller is already in. */
 export type Db = Prisma.TransactionClient;
+
+const failedWith = (code: string) => (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
+
+export const isUniqueViolation = failedWith("P2002");
+export const isForeignKeyViolation = failedWith("P2003");
