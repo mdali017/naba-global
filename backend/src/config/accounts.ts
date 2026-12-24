@@ -1,0 +1,42 @@
+import type { AccountType } from "../generated/prisma/enums.js";
+
+type BuiltIn = { code: string; name: string; type: AccountType };
+
+/** The chart of accounts every company starts with. The posting rules find accounts by their key. */
+export const builtInAccounts = {
+  cash: { code: "1000", name: "Cash", type: "ASSET" },
+  receivables: { code: "1100", name: "Dealer receivables", type: "ASSET" },
+  rawMaterials: { code: "1200", name: "Stock: raw materials", type: "ASSET" },
+  packaging: { code: "1210", name: "Stock: packaging", type: "ASSET" },
+  finishedGoods: { code: "1220", name: "Stock: finished goods", type: "ASSET" },
+  tradingGoods: { code: "1230", name: "Stock: trading goods", type: "ASSET" },
+  supplierAdvances: { code: "1300", name: "Advances to suppliers", type: "ASSET" },
+  inputTax: { code: "1400", name: "Input VAT", type: "ASSET" },
+  payables: { code: "2000", name: "Supplier payables", type: "LIABILITY" },
+  receivedNotInvoiced: { code: "2010", name: "Goods received, not invoiced", type: "LIABILITY" },
+  dealerAdvances: { code: "2100", name: "Advances from dealers", type: "LIABILITY" },
+  outputTax: { code: "2200", name: "Output VAT", type: "LIABILITY" },
+  capital: { code: "3000", name: "Owner's capital", type: "EQUITY" },
+  drawings: { code: "3100", name: "Owner's drawings", type: "EQUITY" },
+  openingBalances: { code: "3900", name: "Opening balances", type: "EQUITY" },
+  sales: { code: "4000", name: "Sales", type: "INCOME" },
+  salesReturns: { code: "4100", name: "Sales returns", type: "INCOME" },
+  salesDiscounts: { code: "4200", name: "Sales discounts", type: "INCOME" },
+  otherIncome: { code: "4900", name: "Other income", type: "INCOME" },
+  costOfSales: { code: "5000", name: "Cost of goods sold", type: "EXPENSE" },
+  productionCosts: { code: "5100", name: "Labour and overhead put into production", type: "EXPENSE" },
+  stockLosses: { code: "5200", name: "Stock losses and adjustments", type: "EXPENSE" },
+  salaries: { code: "6000", name: "Salaries", type: "EXPENSE" },
+  commissions: { code: "6100", name: "Dealer commissions", type: "EXPENSE" },
+  otherExpenses: { code: "6900", name: "Other expenses", type: "EXPENSE" },
+} satisfies Record<string, BuiltIn>;
+
+export type AccountKey = keyof typeof builtInAccounts;
+
+/** Stock of each kind of item has its own account. */
+export const stockAccounts = {
+  RAW_MATERIAL: "rawMaterials",
+  PACKAGING: "packaging",
+  FINISHED_GOOD: "finishedGoods",
+  TRADING_GOOD: "tradingGoods",
+} as const satisfies Record<string, AccountKey>;

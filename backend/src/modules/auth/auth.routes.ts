@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { authenticate } from "../../middlewares/authenticate.js";
+import { authenticateAny } from "../../middlewares/authenticate.js";
 import { loginRateLimit, passwordChangeRateLimit } from "../../middlewares/login-rate-limit.js";
 import { validateBody } from "../../middlewares/validate-body.js";
 import {
@@ -20,11 +20,11 @@ import {
 export const authRoutes = Router();
 
 authRoutes.post("/login", validateBody(loginSchema), ...loginRateLimit, login);
-authRoutes.post("/logout", authenticate, logout);
-authRoutes.get("/me", authenticate, me);
+authRoutes.post("/logout", authenticateAny, logout);
+authRoutes.get("/me", authenticateAny, me);
 authRoutes.post(
   "/change-password",
-  authenticate,
+  authenticateAny,
   validateBody(changePasswordSchema),
   passwordChangeRateLimit,
   changePassword,

@@ -47,11 +47,12 @@ await Promise.all([
   run("Backend: tests, part 2", "backend", vitest("api-2.json", "--shard=2/2")),
   run("Frontend: lint", "frontend", "npm run lint"),
   run("Frontend: unit tests", "frontend", vitest("unit.json")),
-  run("Frontend: build and browser tests", "frontend", "npx playwright test --workers=6 --reporter=json", {
-    PLAYWRIGHT_JSON_OUTPUT_NAME: join(results, "browser.json"),
-    PROOF_DIR: join(folder, "screenshots"),
-  }),
 ]);
+// Alone, because on a busy computer the browser tests run out of time.
+await run("Frontend: build and browser tests", "frontend", "npx playwright test --workers=6 --reporter=list,json", {
+  PLAYWRIGHT_JSON_OUTPUT_NAME: join(results, "browser.json"),
+  PROOF_DIR: join(folder, "screenshots"),
+});
 
 const read = (file) => {
   try {

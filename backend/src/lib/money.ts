@@ -1,0 +1,34 @@
+import { z } from "zod";
+import { Prisma } from "../generated/prisma/client.js";
+
+/** decimal.js, as bundled with Prisma. Precise enough for a quantity times a unit cost. */
+export const Decimal = Prisma.Decimal.clone({
+  precision: 40,
+  rounding: Prisma.Decimal.ROUND_HALF_UP,
+});
+export type Decimal = InstanceType<typeof Decimal>;
+export type DecimalValue = ConstructorParameters<typeof Prisma.Decimal>[0];
+
+export const sum = (values: DecimalValue[]) =>
+  values.reduce<Decimal>((total, value) => total.plus(value), new Decimal(0));
+
+export const roundMoney = (value: DecimalValue) => new Decimal(value).toDecimalPlaces(2);
+
+/** Text for the database and the API: money has 2 decimals, quantity 4, unit cost 6. */
+export const moneyText = (value: DecimalValue) => new Decimal(value).toFixed(2);
+export const quantityText = (value: DecimalValue) => new Decimal(value).toFixed(4);
+export const costText = (value: DecimalValue) => new Decimal(value).toFixed(6);
+
+const decimalText = (scale: number, sign = "") =>
+  z
+    .string()
+    .trim()
+    .regex(new RegExp(`^${sign}\\d{1,12}(\\.\\d{1,${scale}})?$`));
+
+/** Amounts arrive as text, never as JSON numbers, so nothing is lost on the way. */
+export const moneySchema = decimalText(2);
+export const signedMoneySchema = decimalText(2, "-?");
+export const quantitySchema = decimalText(4);
+export const costSchema = decimalText(6);
+/** More than zero. */
+export const factorSchema = costSchema.refine((value) => Number(value) > 0);

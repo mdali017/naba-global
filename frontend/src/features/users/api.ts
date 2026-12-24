@@ -1,13 +1,14 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, apiPage } from "@/lib/api-client";
+import { pickParams } from "@/lib/use-list-params";
 import type { PasswordLink, PermissionModule, Role, RoleInput, User, UserInput } from "./types";
 
 const listParams = ["search", "status", "roleId", "sort", "order", "page"];
 
 export function useUsers(params: URLSearchParams) {
-  const query = new URLSearchParams([...params].filter(([name]) => listParams.includes(name)));
+  const query = pickParams(params, listParams);
   return useQuery({
-    queryKey: ["users", query.toString()],
+    queryKey: ["users", query],
     queryFn: () => apiPage<User>(`/users?${query}`),
     placeholderData: keepPreviousData,
   });

@@ -6,6 +6,12 @@ export const userSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: emailSchema,
   roleId: z.uuid(),
+  /** Where a role that is limited to assigned dealers applies. */
+  territoryIds: z
+    .array(z.uuid())
+    .max(200)
+    .default([])
+    .transform((ids) => [...new Set(ids)]),
 });
 
 /** "invited" users have not chosen a password yet. */

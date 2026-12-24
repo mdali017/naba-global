@@ -35,10 +35,22 @@ export const allPermissions = Object.entries(permissionActions).flatMap(([module
   names.map((name) => `${module}.${name}` as Permission),
 );
 
+/** Modules a company can do without, such as production for a trading business. */
+export const optionalModules = [
+  "production",
+  "pricingRules",
+  "employees",
+  "salaryPayments",
+] as const satisfies (keyof Actions)[];
+export type OptionalModule = (typeof optionalModules)[number];
+
 export type SystemRole = "admin" | "accounts" | "sales" | "factory";
 
 /** Starting permissions of the built-in roles, from the SRD's "User Roles and Permissions". */
-export const systemRoles: Record<SystemRole, { name: string; permissions: Permission[] }> = {
+export const systemRoles: Record<
+  SystemRole,
+  { name: string; permissions: Permission[]; assignedOnly?: boolean }
+> = {
   admin: { name: "Company Admin", permissions: allPermissions },
   accounts: {
     name: "Accounts",
@@ -82,6 +94,7 @@ export const systemRoles: Record<SystemRole, { name: string; permissions: Permis
   },
   sales: {
     name: "Sales Executive",
+    assignedOnly: true,
     permissions: [
       "dashboard.view",
       "dealers.view",

@@ -10,8 +10,13 @@ import type { RoleInput } from "./roles.schema.js";
  * Nobody can give out, change or take away access they do not have themselves.
  * Without this, a user who may only manage users could make themselves an admin.
  */
-export function assertHoldsAll(auth: AuthContext, permissions: string[]) {
-  if (permissions.every((permission) => auth.permissions.includes(permission as Permission))) return;
+export function assertHoldsAll(
+  auth: AuthContext,
+  { permissions, assignedOnly }: { permissions: string[]; assignedOnly: boolean },
+) {
+  const holds = permissions.every((name) => auth.permissions.includes(name as Permission));
+  // Someone limited to their own dealers cannot open all dealers to others either.
+  if (holds && (assignedOnly || !auth.assignedOnly)) return;
   throw new AppError(403, "FORBIDDEN", "This goes beyond your own permissions");
 }
 
@@ -25,7 +30,7 @@ const nameTaken = () => new AppError(409, "NAME_TAKEN", "Another role already ha
 const builtIn = () => new AppError(409, "BUILT_IN_ROLE", "This part of a built-in role is fixed");
 
 export async function createRole(auth: AuthContext, input: RoleInput, meta: RequestMeta) {
-  assertHoldsAll(auth, input.permissions);
+  assertHoldsAll(auth, input);
   const { companyId, userId } = auth;
 
   try {
@@ -62,9 +67,11 @@ export async function updateRole(
   try {
     await prisma.$transaction(async (tx) => {
       await repository.lockRole(tx, companyId, id);
-      const { name, permissions, systemKey } = await getRole(tx, companyId, id);
+      const role = await getRole(tx, companyId, id);
+      const { name, permissions, assignedOnly, systemKey } = role;
       if (systemKey === "admin" || (systemKey && input.name !== name)) throw builtIn();
-      assertHoldsAll(auth, [...permissions, ...input.permissions]);
+      assertHoldsAll(auth, role);
+      assertHoldsAll(auth, input);
 
       await repository.updateRole(tx, companyId, id, input);
       await writeAudit(
@@ -75,7 +82,7 @@ export async function updateRole(
           action: "role.update",
           targetType: "role",
           targetId: id,
-          before: { name, permissions },
+          before: { name, permissions, assignedOnly },
           after: input,
         },
         meta,
@@ -92,10 +99,11 @@ export async function deleteRole(auth: AuthContext, id: string, meta: RequestMet
 
   try {
     await prisma.$transaction(async (tx) => {
-      const { name, permissions, systemKey, userCount } = await getRole(tx, companyId, id);
+      const role = await getRole(tx, companyId, id);
+      const { name, permissions, systemKey, userCount } = role;
       if (systemKey) throw builtIn();
       if (userCount > 0) throw inUse();
-      assertHoldsAll(auth, permissions);
+      assertHoldsAll(auth, role);
 
       await repository.deleteRole(tx, companyId, id);
       await writeAudit(

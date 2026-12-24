@@ -17,6 +17,11 @@ npm run db:migrate
 npm run company:create
 ```
 
+4. Optional: `npm run platform-admin:create` adds someone who manages companies and plans. Use an
+   email that no company uses.
+
+After pulling new code run `npm install` and `npm run db:migrate` again.
+
 ## Run locally
 
 ```bash
@@ -38,3 +43,6 @@ It uses a temporary database with made-up users and prints how to sign in. Nothi
 Run in either folder: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 
 In `frontend`, `npm run test:e2e` checks the app in Chrome on phone, tablet and desktop sizes.
+
+`node scripts/test-report.mjs phase-1` runs everything and saves the results with screenshots in
+`test-reports/`, which stays out of git.

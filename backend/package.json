@@ -13,6 +13,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "company:create": "tsx --env-file=.env src/scripts/create-company.ts",
+    "platform-admin:create": "tsx --env-file=.env src/scripts/create-platform-admin.ts",
     "postinstall": "prisma generate",
     "test:server": "tsx src/testing/e2e-server.ts"
   },
@@ -21,6 +22,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "cookie": "^2.0.2",
+    "exceljs": "^4.4.0",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
@@ -45,5 +47,11 @@
   },
   "engines": {
     "node": ">=24.7"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    }
   }
 }

@@ -7,6 +7,7 @@ const roleFields = {
   name: true,
   systemKey: true,
   permissions: true,
+  assignedOnly: true,
   _count: { select: { memberships: true } },
 } satisfies Prisma.RoleSelect;
 

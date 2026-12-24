@@ -11,7 +11,7 @@ import { useSession } from "@/lib/session-context";
 import { useFormatters } from "@/lib/use-formatters";
 import { useRoleName } from "@/lib/use-role-name";
 import { useRoles } from "./api";
-import { SectionTabs } from "./section-tabs";
+import { UsersTabs } from "./users-tabs";
 import type { Role } from "./types";
 
 export function RolesPage() {
@@ -67,7 +67,7 @@ export function RolesPage() {
           )
         }
       />
-      <SectionTabs />
+      <UsersTabs />
       <section
         aria-label={usersT("rolesTab")}
         className="rounded-xl border border-border bg-surface p-4 sm:p-5"

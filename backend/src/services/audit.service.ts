@@ -20,6 +20,14 @@ type AuditEntry = {
   reason?: string;
 };
 
+/** For a change by a signed-in user. Takes the same transaction as the change itself. */
+export const auditChange = (
+  db: Db,
+  auth: { companyId: string; userId: string },
+  meta: RequestMeta,
+  entry: Omit<AuditEntry, "companyId" | "actorId">,
+) => writeAudit(db, { ...entry, companyId: auth.companyId, actorId: auth.userId }, meta);
+
 /** Pass the transaction that makes the change, so neither is saved without the other. */
 export async function writeAudit(db: Db, entry: AuditEntry, meta: RequestMeta = {}) {
   await db.auditLog.create({ data: { ...entry, requestId: meta.requestId, ip: meta.ip } });

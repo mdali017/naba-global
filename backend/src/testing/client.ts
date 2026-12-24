@@ -22,5 +22,17 @@ export async function signInAs(email: string, password = testPassword) {
     post: (path: string, body: object = {}) => call("post", path, body, cookie),
     patch: (path: string, body: object) => call("patch", path, body, cookie),
     delete: (path: string) => call("delete", path, undefined, cookie),
+    download: (path: string) =>
+      call("get", path, undefined, cookie)
+        .buffer(true)
+        .parse((res, done) => {
+          const parts: Buffer[] = [];
+          res.on("data", (part: Buffer) => parts.push(part));
+          res.on("end", () => done(null, Buffer.concat(parts)));
+        }),
+    upload: (method: "put" | "post", path: string, content: Buffer, type = "image/png") =>
+      request(app)[method](`/api/v1${path}`)
+        .set({ Origin: "http://localhost:3000", Cookie: cookie, "Content-Type": type })
+        .send(content),
   };
 }

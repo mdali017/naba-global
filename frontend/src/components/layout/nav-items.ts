@@ -1,6 +1,9 @@
 import {
+  Activity,
+  Building2,
   Factory,
   Landmark,
+  Layers,
   LayoutDashboard,
   type LucideIcon,
   Settings,
@@ -15,6 +18,13 @@ export type Phase = "M1" | "M2" | "M3" | "M4";
 
 export type NavLink = { label: NavLabel; href: string; phase: Phase };
 export type NavGroup = { label: NavLabel; icon: LucideIcon; links: NavLink[] };
+
+/** The menu of the platform. It has no groups. */
+export const platformLinks = [
+  { label: "companies", href: "/platform", icon: Building2 },
+  { label: "plans", href: "/platform/plans", icon: Layers },
+  { label: "activity", href: "/platform/activity", icon: Activity },
+] as const;
 
 export const dashboardLink = { label: "dashboard", href: "/", icon: LayoutDashboard } as const;
 
@@ -93,7 +103,7 @@ export function visibleNavGroups(permissions: string[]) {
 }
 
 export function isActivePath(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  return href === "/" || href === "/platform" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export function findNavLink(pathname: string) {

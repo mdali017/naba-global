@@ -43,6 +43,7 @@ describe("a custom role", () => {
       id,
       name: "Area manager",
       systemKey: null,
+      assignedOnly: false,
       permissions: ["dealers.view", "orders.view"],
       userCount: 0,
     });

@@ -14,3 +14,6 @@ export const toSkipTake = ({ page, pageSize }: Page) => ({
 });
 
 export const pageMeta = ({ page, pageSize }: Page, total: number) => ({ page, pageSize, total });
+
+/** An Excel file made while the user waits. Larger ones will be background jobs. */
+export const maxExportRows = 10_000;

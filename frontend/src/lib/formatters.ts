@@ -4,7 +4,8 @@ import type { Locale } from "./preferences";
 const intlLocales: Record<Locale, string> = { en: "en-IN", bn: "bn-BD" };
 
 /** The API sends decimals as strings; Intl formats them without losing precision. */
-export type Decimal = number | `${number}`;
+export type AmountText = `${number}`;
+export type Decimal = number | AmountText;
 
 export function createFormatters(locale: Locale) {
   const tag = intlLocales[locale];
@@ -42,6 +43,7 @@ export function createFormatters(locale: Locale) {
     minute: "2-digit",
     timeZone,
   });
+  const monthName = new Intl.DateTimeFormat(tag, { month: "long", timeZone });
   const month = new Intl.DateTimeFormat(tag, { month: "short", timeZone });
 
   return {
@@ -56,6 +58,8 @@ export function createFormatters(locale: Locale) {
     change: (ratio: number) => percent.format(ratio),
     date: (iso: string) => date.format(new Date(iso)),
     dateTime: (iso: string) => dateTime.format(new Date(iso)),
+    /** Full name of month 1 to 12. */
+    monthName: (month: number) => monthName.format(Date.UTC(2000, month - 1, 15)),
     month: (iso: string) => month.format(new Date(iso)),
   };
 }

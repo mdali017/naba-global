@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
 import { Alert } from "@/components/ui/alert";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { FormActions, Modal } from "@/components/ui/modal";
 import { TextField } from "@/components/ui/text-field";
 import { useSession } from "@/lib/session-context";
@@ -56,6 +57,7 @@ function RoleForm({ role, modules }: { role?: Role; modules: PermissionModule[] 
   const roleName = useRoleName();
   const router = useRouter();
   const { permissions } = useSession();
+  const [assignedOnly, setAssignedOnly] = useState(role?.assignedOnly ?? false);
   const [selected, setSelected] = useState(role?.permissions ?? []);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const save = useSaveRole(role?.id);
@@ -71,7 +73,7 @@ function RoleForm({ role, modules }: { role?: Role; modules: PermissionModule[] 
       ? role.name
       : String(new FormData(event.currentTarget).get("name"));
     save.mutate(
-      { name, permissions: selected },
+      { name, permissions: selected, assignedOnly },
       {
         onSuccess: () => {
           router.push("/users/roles");
@@ -97,6 +99,15 @@ function RoleForm({ role, modules }: { role?: Role; modules: PermissionModule[] 
           required
           className="max-w-md"
         />
+        <div className="mt-4">
+          <Checkbox
+            label={t("assignedOnly")}
+            checked={assignedOnly}
+            disabled={!editable}
+            onChange={(event) => setAssignedOnly(event.target.checked)}
+          />
+          <p className="text-sm text-muted">{t("assignedOnlyHint")}</p>
+        </div>
         {isAdmin && <p className="mt-4 text-sm">{t("adminHint")}</p>}
         {beyondOwn && <p className="mt-4 text-sm">{t("beyondOwnHint")}</p>}
       </div>

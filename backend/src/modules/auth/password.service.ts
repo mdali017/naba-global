@@ -4,7 +4,7 @@ import { type Db, prisma } from "../../lib/prisma.js";
 import { createToken, hashToken } from "../../lib/token.js";
 import { type RequestMeta, writeAudit } from "../../services/audit.service.js";
 import * as repository from "./auth.repository.js";
-import type { AuthContext } from "./auth.repository.js";
+import type { Actor } from "./auth.repository.js";
 import type { ChangePasswordInput, SetPasswordInput } from "./auth.schema.js";
 
 const linkLifetime = 48 * 60 * 60_000;
@@ -52,7 +52,7 @@ export async function setPasswordWithLink({ token, password }: SetPasswordInput,
 
 /** Signs the user out everywhere else. */
 export async function changeOwnPassword(
-  auth: AuthContext,
+  auth: Actor,
   { currentPassword, newPassword }: ChangePasswordInput,
   meta: RequestMeta,
 ) {

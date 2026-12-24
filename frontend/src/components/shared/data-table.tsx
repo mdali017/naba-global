@@ -15,7 +15,8 @@ type DataTableProps<Row> = {
   columns: Column<Row>[];
   rows: Row[];
   rowKey: (row: Row) => string;
-  emptyText: string;
+  /** Not needed inside a ListPanel, which has its own text for an empty list. */
+  emptyText?: string;
 };
 
 /**

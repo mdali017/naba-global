@@ -11,17 +11,23 @@ process.env.DATABASE_POOL_MAX = "1";
 process.env.PORT ??= "4000";
 process.env.WEB_ORIGINS ??= "http://localhost:3000";
 
-const { createTestCompany, createTestUser, testPassword } = await import("./fixtures.js");
-const { company } = await createTestCompany("Demo Company", "admin@example.test");
+const { createPlatformAdmin, createTestCompany, createTestUser, testPassword } = await import(
+  "./fixtures.js"
+);
+const { company, admin } = await createTestCompany("Demo Company", "admin@example.test");
 for (const role of ["accounts", "sales", "factory"] satisfies SystemRole[]) {
   await createTestUser(company.id, role, { email: `${role}@example.test` });
 }
+
+await createPlatformAdmin("platform@example.test");
+const { addSampleRecords } = await import("./sample-records.js");
+await addSampleRecords(company.id, admin.id);
 
 const { createApp } = await import("../app.js");
 const { prisma } = await import("../lib/prisma.js");
 const server = createApp().listen(Number(process.env.PORT), () => {
   process.stdout.write(
-    `Test API on port ${process.env.PORT}. Sign in as admin, accounts, sales or factory ` +
+    `Test API on port ${process.env.PORT}. Sign in as admin, accounts, sales, factory or platform ` +
       `@example.test with "${testPassword}".\n`,
   );
 });

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { authenticate, requirePermission } from "../../middlewares/authenticate.js";
 import { validateBody } from "../../middlewares/validate-body.js";
-import { validateId } from "../../middlewares/validate-id.js";
+import { validateId } from "../../middlewares/validate-params.js";
 import { validateQuery } from "../../middlewares/validate-query.js";
 import {
   activateUser,

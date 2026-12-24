@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import type { SubmitEvent } from "react";
+import { type SubmitEvent, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { FormActions, Modal } from "@/components/ui/modal";
 import { SelectField } from "@/components/ui/select-field";
 import { TextField } from "@/components/ui/text-field";
+import { useMasters } from "@/features/masters/api";
 import { useSession } from "@/lib/session-context";
 import { useApiErrorText } from "@/lib/use-api-error-text";
 import { useRoleName } from "@/lib/use-role-name";
@@ -31,6 +33,11 @@ export function UserDialog({ user, roles, onClose, onLink, onDeactivate }: UserD
   const router = useRouter();
   const own = useSession().user.id === user?.id;
 
+  const [roleId, setRoleId] = useState(user?.role.id ?? "");
+  const limited = roles.find((role) => role.id === roleId)?.assignedOnly ?? false;
+  const territories = useMasters("territory");
+  const chosen = new Set(user?.territories.map((territory) => territory.id));
+
   const create = useCreateUser();
   const update = useUpdateUser();
   const setActive = useSetUserActive();
@@ -44,13 +51,12 @@ export function UserDialog({ user, roles, onClose, onLink, onDeactivate }: UserD
     const form = new FormData(event.currentTarget);
     const name = String(form.get("name"));
     const email = String(form.get("email"));
-    // A disabled field is not part of the form data.
-    const roleId = String(form.get("roleId") ?? user?.role.id);
+    const territoryIds = limited ? form.getAll("territoryIds").map(String) : [];
     for (const action of actions) action.reset();
 
     if (user) {
       update.mutate(
-        { id: user.id, name, email, roleId },
+        { id: user.id, name, email, roleId, territoryIds },
         {
           onSuccess: () => {
             // The top bar shows the user's own name.
@@ -61,7 +67,7 @@ export function UserDialog({ user, roles, onClose, onLink, onDeactivate }: UserD
       );
     } else {
       create.mutate(
-        { name, email, roleId },
+        { name, email, roleId, territoryIds },
         { onSuccess: ({ passwordLink }) => onLink(name, passwordLink) },
       );
     }
@@ -93,8 +99,8 @@ export function UserDialog({ user, roles, onClose, onLink, onDeactivate }: UserD
         <SelectField
           label={t("role")}
           hint={own ? t("ownRoleHint") : undefined}
-          name="roleId"
-          defaultValue={user?.role.id ?? ""}
+          value={roleId}
+          onChange={(event) => setRoleId(event.target.value)}
           disabled={own}
           required
           options={[
@@ -105,6 +111,28 @@ export function UserDialog({ user, roles, onClose, onLink, onDeactivate }: UserD
             })),
           ]}
         />
+
+        {limited && (
+          <fieldset>
+            <legend className="text-sm font-medium">{t("territories")}</legend>
+            <p className="mt-1 text-sm text-muted">
+              {t(territories.data?.length === 0 ? "noTerritories" : "territoriesHint")}
+            </p>
+            <div className="mt-1 grid grid-cols-2 gap-x-4">
+              {territories.data
+                ?.filter(({ id, isActive }) => isActive || chosen.has(id))
+                .map(({ id, name }) => (
+                  <Checkbox
+                    key={id}
+                    label={name}
+                    name="territoryIds"
+                    value={id}
+                    defaultChecked={chosen.has(id)}
+                  />
+                ))}
+            </div>
+          </fieldset>
+        )}
 
         {user && !own && (
           <div className="border-t border-border pt-4">

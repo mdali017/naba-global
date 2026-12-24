@@ -9,19 +9,22 @@ export type User = {
   status: UserStatus;
   createdAt: string;
   role: { id: string; name: string; systemKey: string | null };
+  territories: { id: string; name: string }[];
 };
 
-export type UserInput = { name: string; email: string; roleId: string };
+export type UserInput = { name: string; email: string; roleId: string; territoryIds: string[] };
 
 export type Role = {
   id: string;
   name: string;
   systemKey: string | null;
   permissions: string[];
+  /** Sees only the dealers assigned to them or in their territories. */
+  assignedOnly: boolean;
   userCount: number;
 };
 
-export type RoleInput = { name: string; permissions: string[] };
+export type RoleInput = { name: string; permissions: string[]; assignedOnly: boolean };
 
 export type PermissionModule = { module: string; actions: string[] };
 

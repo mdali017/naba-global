@@ -7,7 +7,13 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useSession } from "@/lib/session-context";
-import { dashboardLink, isActivePath, type NavLabel, visibleNavGroups } from "./nav-items";
+import {
+  dashboardLink,
+  isActivePath,
+  type NavLabel,
+  platformLinks,
+  visibleNavGroups,
+} from "./nav-items";
 
 const rowClass =
   "relative flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm transition-colors hover:bg-sidebar-hover hover:text-sidebar-text focus-visible:outline-sidebar-text lg:min-h-10";
@@ -28,33 +34,37 @@ export function SidebarNav({ collapsed = false, onExpand, onNavigate }: SidebarN
   const t = useTranslations("Nav");
   const appT = useTranslations("App");
   const pathname = usePathname();
-  const { permissions } = useSession();
+  const { permissions, platform } = useSession();
   // The group holding the current page is open unless the user closed it.
   const [toggled, setToggled] = useState<Partial<Record<NavLabel, boolean>>>({});
 
-  const DashboardIcon = dashboardLink.icon;
-  const onDashboard = isActivePath(pathname, dashboardLink.href);
+  const topLinks = platform ? platformLinks : [dashboardLink];
 
   return (
     <nav aria-label={appT("mainMenu")} className="flex-1 overflow-y-auto overscroll-contain p-3">
       <ul className="space-y-1">
-        <li>
-          <Link
-            href={dashboardLink.href}
-            onClick={onNavigate}
-            aria-current={onDashboard ? "page" : undefined}
-            title={collapsed ? t(dashboardLink.label) : undefined}
-            className={clsx(
-              rowClass,
-              onDashboard ? "bg-sidebar-hover text-sidebar-text" : "text-sidebar-muted",
-              collapsed && "justify-center",
-            )}
-          >
-            {onDashboard && <ActiveMarker />}
-            <DashboardIcon aria-hidden className="size-5 shrink-0" />
-            <span className={collapsed ? "sr-only" : undefined}>{t(dashboardLink.label)}</span>
-          </Link>
-        </li>
+        {topLinks.map(({ label, href, icon: Icon }) => {
+          const current = isActivePath(pathname, href);
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                onClick={onNavigate}
+                aria-current={current ? "page" : undefined}
+                title={collapsed ? t(label) : undefined}
+                className={clsx(
+                  rowClass,
+                  current ? "bg-sidebar-hover text-sidebar-text" : "text-sidebar-muted",
+                  collapsed && "justify-center",
+                )}
+              >
+                {current && <ActiveMarker />}
+                <Icon aria-hidden className="size-5 shrink-0" />
+                <span className={collapsed ? "sr-only" : undefined}>{t(label)}</span>
+              </Link>
+            </li>
+          );
+        })}
 
         {visibleNavGroups(permissions).map((group) => {
           const active = group.links.some((link) => isActivePath(pathname, link.href));

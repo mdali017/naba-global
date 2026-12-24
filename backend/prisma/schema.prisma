@@ -17,48 +17,191 @@ enum CompanyStatus {
   @@map("company_status")
 }
 
+/// What a company may use. Limits of its own on the company win over those of the plan.
+model Plan {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  name            String   @unique
+  /// Empty means no limit.
+  userLimit       Int?     @map("user_limit")
+  /// Values from optionalModules in src/config/permissions.ts.
+  disabledModules String[] @map("disabled_modules")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  companies Company[]
+
+  @@map("plans")
+}
+
 model Company {
   id        String        @id @default(uuid(7)) @db.Uuid
   name      String
   status    CompanyStatus @default(ACTIVE)
+  planId    String?       @map("plan_id") @db.Uuid
+  userLimit Int?          @map("user_limit")
+  /// Last paid day. Empty means no end. After it come the grace days, then read-only access.
+  paidUntil DateTime?     @map("paid_until") @db.Date
+  graceDays Int           @default(15) @map("grace_days")
   createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  roles       Role[]
-  memberships Membership[]
-  auditLogs   AuditLog[]
+  plan          Plan?              @relation(fields: [planId], references: [id], onDelete: Restrict)
+  supportGrants SupportGrant[]
+  profile       CompanyProfile?
+  roles         Role[]
+  memberships   Membership[]
+  auditLogs     AuditLog[]
+  files         StoredFile[]
+  masterValues  MasterValue[]
+  sequences     DocumentSequence[]
+  items         Item[]
+  dealers       Dealer[]
+  suppliers     Supplier[]
+  employees     Employee[]
+  accounts      Account[]
+  journals      JournalEntry[]
+  locations     Location[]
 
   @@map("companies")
 }
 
+/// Details for printed documents. Missing until someone fills them in.
+model CompanyProfile {
+  companyId          String    @id @map("company_id") @db.Uuid
+  address            String?
+  phone              String?
+  email              String?
+  website            String?
+  bin                String?
+  tin                String?
+  /// Month 1 to 12. The financial year in Bangladesh usually starts in July.
+  financialYearStart Int       @default(7) @map("financial_year_start") @db.SmallInt
+  invoiceTerms       String?   @map("invoice_terms")
+  documentFooter     String?   @map("document_footer")
+  /// Optional modules the company itself does not want to see.
+  hiddenModules      String[]  @default([]) @map("hidden_modules")
+  logoId             String?   @map("logo_id") @db.Uuid
+  /// Nothing can be posted on or before this day.
+  booksClosedThrough DateTime? @map("books_closed_through") @db.Date
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company Company     @relation(fields: [companyId], references: [id])
+  logo    StoredFile? @relation(fields: [companyId, logoId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, logoId])
+  @@map("company_profiles")
+}
+
+/// Small private files such as logos. Always served through the module that owns them.
+model StoredFile {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  contentType String   @map("content_type")
+  content     Bytes
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company       Company         @relation(fields: [companyId], references: [id])
+  logoProfile   CompanyProfile?
+  itemImage     Item?
+  employeePhoto Employee?
+
+  @@unique([companyId, id])
+  @@map("files")
+}
+
+enum MasterKind {
+  CATEGORY
+  BRAND
+  SIZE
+  SHADE
+  UNIT
+  TERRITORY
+  PRICE_LIST
+  DEPARTMENT
+  DESIGNATION
+
+  @@map("master_kind")
+}
+
+/// The short lists a company picks from. Names are unique per list in any letter case (see the migration).
+model MasterValue {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  companyId String     @map("company_id") @db.Uuid
+  kind      MasterKind
+  name      String
+  isActive  Boolean    @default(true) @map("is_active")
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company              Company               @relation(fields: [companyId], references: [id])
+  categoryItems        Item[]                @relation("category")
+  brandItems           Item[]                @relation("brand")
+  sizeItems            Item[]                @relation("size")
+  shadeItems           Item[]                @relation("shade")
+  unitItems            Item[]                @relation("unit")
+  itemUnits            ItemUnit[]
+  listPrices           ItemListPrice[]
+  territoryDealers     Dealer[]              @relation("territory")
+  priceListDealers     Dealer[]              @relation("priceList")
+  departmentEmployees  Employee[]            @relation("department")
+  designationEmployees Employee[]            @relation("designation")
+  members              MembershipTerritory[]
+
+  @@unique([companyId, id])
+  @@map("master_values")
+}
+
+/// Numbering of documents and codes. A missing row means the defaults in src/config/documents.ts.
+model DocumentSequence {
+  companyId  String @map("company_id") @db.Uuid
+  type       String
+  prefix     String
+  digits     Int    @db.SmallInt
+  nextNumber Int    @map("next_number")
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@id([companyId, type])
+  @@map("document_sequences")
+}
+
 /// A person who can sign in. Access to a company comes from a membership.
 model User {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  name         String
+  id              String   @id @default(uuid(7)) @db.Uuid
+  name            String
   /// Always stored trimmed and in lower case.
-  email        String   @unique
+  email           String   @unique
   /// Empty until the user opens their link and chooses a password.
-  passwordHash String?  @map("password_hash")
-  isActive     Boolean  @default(true) @map("is_active")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  passwordHash    String?  @map("password_hash")
+  isActive        Boolean  @default(true) @map("is_active")
+  /// Runs the platform and belongs to no company.
+  isPlatformAdmin Boolean  @default(false) @map("is_platform_admin")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  memberships Membership[]
-  auditLogs   AuditLog[]
+  sessions      Session[]
+  supportGrants SupportGrant[]
+  memberships   Membership[]
+  auditLogs     AuditLog[]
+  itemPrices    ItemPrice[]
+  journals      JournalEntry[]
+  movements     StockMovement[]
 
   @@map("users")
 }
 
 model Role {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  companyId   String   @map("company_id") @db.Uuid
-  name        String
+  id           String   @id @default(uuid(7)) @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  name         String
   /// Set for the built-in roles: admin, accounts, sales, factory.
-  systemKey   String?  @map("system_key")
+  systemKey    String?  @map("system_key")
   /// Values from src/config/permissions.ts, for example "orders.approve".
-  permissions String[]
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  permissions  String[]
+  /// Sees only the dealers assigned to them or in their territories.
+  assignedOnly Boolean  @default(false) @map("assigned_only")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   company     Company      @relation(fields: [companyId], references: [id])
   memberships Membership[]
@@ -78,12 +221,15 @@ model Membership {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company  Company   @relation(fields: [companyId], references: [id])
-  user     User      @relation(fields: [userId], references: [id])
+  company      Company               @relation(fields: [companyId], references: [id])
+  user         User                  @relation(fields: [userId], references: [id])
   // Includes company_id, so a member can never hold another company's role.
-  role         Role          @relation(fields: [companyId, roleId], references: [companyId, id])
+  role         Role                  @relation(fields: [companyId, roleId], references: [companyId, id])
   sessions     Session[]
   passwordLink PasswordLink?
+  territories  MembershipTerritory[]
+  dealers      Dealer[]
+  employee     Employee?
 
   @@unique([companyId, userId])
   @@index([userId])
@@ -91,21 +237,45 @@ model Membership {
   @@map("memberships")
 }
 
-model Session {
-  id         String   @id @default(uuid(7)) @db.Uuid
-  /// SHA-256 of the cookie value, so a leaked table cannot be used to sign in.
-  tokenHash  String   @unique @map("token_hash")
-  companyId  String   @map("company_id") @db.Uuid
-  userId     String   @map("user_id") @db.Uuid
-  ip         String?
-  userAgent  String?  @map("user_agent")
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
-  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+/// Permission of a company for the platform team to look at its records, for a limited time.
+model SupportGrant {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  companyId String    @map("company_id") @db.Uuid
+  reason    String
+  grantedBy String    @map("granted_by") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
 
-  membership Membership @relation(fields: [companyId, userId], references: [companyId, userId], onDelete: Cascade)
+  company  Company   @relation(fields: [companyId], references: [id])
+  user     User      @relation(fields: [grantedBy], references: [id])
+  sessions Session[]
+
+  @@index([companyId, expiresAt])
+  @@map("support_grants")
+}
+
+model Session {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  /// SHA-256 of the cookie value, so a leaked table cannot be used to sign in.
+  tokenHash      String   @unique @map("token_hash")
+  /// Empty for platform admins, who belong to no company.
+  companyId      String?  @map("company_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  /// The company a platform admin is looking at, with that company's permission.
+  supportGrantId String?  @map("support_grant_id") @db.Uuid
+  ip             String?
+  userAgent      String?  @map("user_agent")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt     DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(3)
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  membership   Membership?   @relation(fields: [companyId, userId], references: [companyId, userId], onDelete: Cascade)
+  supportGrant SupportGrant? @relation(fields: [supportGrantId], references: [id], onDelete: Restrict)
 
   @@index([companyId, userId])
+  @@index([userId])
   @@index([expiresAt])
   @@map("sessions")
 }
@@ -124,6 +294,371 @@ model PasswordLink {
 
   @@unique([companyId, userId])
   @@map("password_links")
+}
+
+model MembershipTerritory {
+  companyId   String @map("company_id") @db.Uuid
+  userId      String @map("user_id") @db.Uuid
+  territoryId String @map("territory_id") @db.Uuid
+
+  membership Membership  @relation(fields: [companyId, userId], references: [companyId, userId], onDelete: Cascade)
+  territory  MasterValue @relation(fields: [companyId, territoryId], references: [companyId, id], onDelete: Restrict)
+
+  @@id([companyId, userId, territoryId])
+  @@map("membership_territories")
+}
+
+enum ItemType {
+  RAW_MATERIAL
+  PACKAGING
+  FINISHED_GOOD
+  TRADING_GOOD
+
+  @@map("item_type")
+}
+
+/// Everything that is bought, made or sold. Every size and shade is an item with its own SKU.
+model Item {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  /// Unique per company in any letter case (see the migration).
+  sku         String
+  name        String
+  type        ItemType
+  categoryId  String?  @map("category_id") @db.Uuid
+  brandId     String?  @map("brand_id") @db.Uuid
+  sizeId      String?  @map("size_id") @db.Uuid
+  shadeId     String?  @map("shade_id") @db.Uuid
+  /// Stock is counted in this unit.
+  unitId      String   @map("unit_id") @db.Uuid
+  defaultCost Decimal  @default(0) @map("default_cost") @db.Decimal(18, 6)
+  dealerPrice Decimal  @default(0) @map("dealer_price") @db.Decimal(18, 2)
+  mrp         Decimal  @default(0) @db.Decimal(18, 2)
+  minStock    Decimal  @default(0) @map("min_stock") @db.Decimal(18, 4)
+  taxCode     String?  @map("tax_code")
+  imageId     String?  @map("image_id") @db.Uuid
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company    Company         @relation(fields: [companyId], references: [id])
+  category   MasterValue?    @relation("category", fields: [companyId, categoryId], references: [companyId, id], onDelete: Restrict)
+  brand      MasterValue?    @relation("brand", fields: [companyId, brandId], references: [companyId, id], onDelete: Restrict)
+  size       MasterValue?    @relation("size", fields: [companyId, sizeId], references: [companyId, id], onDelete: Restrict)
+  shade      MasterValue?    @relation("shade", fields: [companyId, shadeId], references: [companyId, id], onDelete: Restrict)
+  unit       MasterValue     @relation("unit", fields: [companyId, unitId], references: [companyId, id], onDelete: Restrict)
+  image      StoredFile?     @relation(fields: [companyId, imageId], references: [companyId, id], onDelete: Restrict)
+  units      ItemUnit[]
+  listPrices ItemListPrice[]
+  prices     ItemPrice[]
+  movements  StockMovement[]
+  balances   StockBalance[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, imageId])
+  @@index([companyId, type, isActive])
+  @@map("items")
+}
+
+/// Another unit an item is bought or sold in: 1 carton = 12 pieces has factor 12.
+model ItemUnit {
+  companyId String  @map("company_id") @db.Uuid
+  itemId    String  @map("item_id") @db.Uuid
+  unitId    String  @map("unit_id") @db.Uuid
+  factor    Decimal @db.Decimal(18, 6)
+
+  item Item        @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Cascade)
+  unit MasterValue @relation(fields: [companyId, unitId], references: [companyId, id], onDelete: Restrict)
+
+  @@id([companyId, itemId, unitId])
+  @@map("item_units")
+}
+
+/// Price for dealers on a price list. Without one they pay the item's own dealer price.
+model ItemListPrice {
+  companyId String  @map("company_id") @db.Uuid
+  itemId    String  @map("item_id") @db.Uuid
+  listId    String  @map("list_id") @db.Uuid
+  price     Decimal @db.Decimal(18, 2)
+
+  item Item        @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Cascade)
+  list MasterValue @relation(fields: [companyId, listId], references: [companyId, id], onDelete: Restrict)
+
+  @@id([companyId, itemId, listId])
+  @@map("item_list_prices")
+}
+
+enum PriceKind {
+  COST
+  DEALER
+  MRP
+
+  @@map("price_kind")
+}
+
+/// History: one row for every price an item has had.
+model ItemPrice {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  companyId String    @map("company_id") @db.Uuid
+  itemId    String    @map("item_id") @db.Uuid
+  kind      PriceKind
+  price     Decimal   @db.Decimal(18, 6)
+  changedBy String    @map("changed_by") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  item Item @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Cascade)
+  user User @relation(fields: [changedBy], references: [id])
+
+  @@index([companyId, itemId, createdAt])
+  @@map("item_prices")
+}
+
+/// CASH_ONLY buys nothing on credit. LIMITED with a limit of 0 is a zero limit.
+enum CreditMode {
+  LIMITED
+  CASH_ONLY
+  UNLIMITED
+
+  @@map("credit_mode")
+}
+
+model Dealer {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  companyId        String     @map("company_id") @db.Uuid
+  code             String
+  name             String
+  contactPerson    String?    @map("contact_person")
+  mobile           String?
+  email            String?
+  billingAddress   String?    @map("billing_address")
+  deliveryAddress  String?    @map("delivery_address")
+  /// Codes from src/config/districts.ts.
+  division         String?
+  district         String?
+  area             String?
+  territoryId      String?    @map("territory_id") @db.Uuid
+  bin              String?
+  tin              String?
+  salesExecutiveId String?    @map("sales_executive_id") @db.Uuid
+  priceListId      String?    @map("price_list_id") @db.Uuid
+  creditMode       CreditMode @default(LIMITED) @map("credit_mode")
+  creditLimit      Decimal    @default(0) @map("credit_limit") @db.Decimal(18, 2)
+  creditDays       Int        @default(0) @map("credit_days")
+  isActive         Boolean    @default(true) @map("is_active")
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company        Company       @relation(fields: [companyId], references: [id])
+  territory      MasterValue?  @relation("territory", fields: [companyId, territoryId], references: [companyId, id], onDelete: Restrict)
+  priceList      MasterValue?  @relation("priceList", fields: [companyId, priceListId], references: [companyId, id], onDelete: Restrict)
+  salesExecutive Membership?   @relation(fields: [companyId, salesExecutiveId], references: [companyId, userId], onDelete: Restrict)
+  journalLines   JournalLine[]
+
+  @@unique([companyId, id])
+  @@index([companyId, salesExecutiveId])
+  @@index([companyId, territoryId])
+  @@map("dealers")
+}
+
+model Supplier {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  code          String
+  name          String
+  contactPerson String?  @map("contact_person")
+  mobile        String?
+  email         String?
+  address       String?
+  bin           String?
+  paymentDays   Int      @default(0) @map("payment_days")
+  bankDetails   String?  @map("bank_details")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company      Company       @relation(fields: [companyId], references: [id])
+  journalLines JournalLine[]
+
+  @@unique([companyId, id])
+  @@map("suppliers")
+}
+
+model Employee {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  companyId     String    @map("company_id") @db.Uuid
+  code          String
+  name          String
+  designationId String?   @map("designation_id") @db.Uuid
+  departmentId  String?   @map("department_id") @db.Uuid
+  mobile        String?
+  email         String?
+  address       String?
+  joiningDate   DateTime? @map("joining_date") @db.Date
+  photoId       String?   @map("photo_id") @db.Uuid
+  /// The account this person signs in with.
+  userId        String?   @map("user_id") @db.Uuid
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company     Company      @relation(fields: [companyId], references: [id])
+  designation MasterValue? @relation("designation", fields: [companyId, designationId], references: [companyId, id], onDelete: Restrict)
+  department  MasterValue? @relation("department", fields: [companyId, departmentId], references: [companyId, id], onDelete: Restrict)
+  photo       StoredFile?  @relation(fields: [companyId, photoId], references: [companyId, id], onDelete: Restrict)
+  membership  Membership?  @relation(fields: [companyId, userId], references: [companyId, userId], onDelete: Restrict)
+
+  @@unique([companyId, id])
+  @@unique([companyId, photoId])
+  @@unique([companyId, userId])
+  @@map("employees")
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+
+  @@map("account_type")
+}
+
+/// Chart of accounts. Built-in accounts have a key from src/config/accounts.ts.
+model Account {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  companyId String      @map("company_id") @db.Uuid
+  code      String
+  name      String
+  type      AccountType
+  systemKey String?     @map("system_key")
+  isActive  Boolean     @default(true) @map("is_active")
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company Company       @relation(fields: [companyId], references: [id])
+  lines   JournalLine[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, code])
+  @@unique([companyId, systemKey])
+  @@map("accounts")
+}
+
+/// A posted journal. Append only: a mistake is corrected by a reversal, which is an entry of its own.
+model JournalEntry {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  number       String
+  date         DateTime @db.Date
+  /// What was posted, such as "dealer" with the event "opening". Can be posted only once.
+  sourceType   String   @map("source_type")
+  sourceId     String   @map("source_id") @db.Uuid
+  event        String
+  description  String?
+  reversalOfId String?  @map("reversal_of_id") @db.Uuid
+  reason       String?
+  postedBy     String   @map("posted_by") @db.Uuid
+  postedAt     DateTime @default(now()) @map("posted_at") @db.Timestamptz(3)
+
+  company    Company       @relation(fields: [companyId], references: [id])
+  user       User          @relation(fields: [postedBy], references: [id])
+  reversalOf JournalEntry? @relation("reversal", fields: [companyId, reversalOfId], references: [companyId, id], onDelete: Restrict)
+  reversedBy JournalEntry? @relation("reversal")
+  lines      JournalLine[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@unique([companyId, reversalOfId])
+  @@unique([companyId, sourceType, sourceId, event])
+  @@index([companyId, date])
+  @@map("journal_entries")
+}
+
+/// One side of a journal. The dealer or supplier makes the same lines their statement.
+model JournalLine {
+  id         String  @id @default(uuid(7)) @db.Uuid
+  companyId  String  @map("company_id") @db.Uuid
+  entryId    String  @map("entry_id") @db.Uuid
+  accountId  String  @map("account_id") @db.Uuid
+  debit      Decimal @default(0) @db.Decimal(18, 2)
+  credit     Decimal @default(0) @db.Decimal(18, 2)
+  dealerId   String? @map("dealer_id") @db.Uuid
+  supplierId String? @map("supplier_id") @db.Uuid
+
+  entry    JournalEntry @relation(fields: [companyId, entryId], references: [companyId, id], onDelete: Restrict)
+  account  Account      @relation(fields: [companyId, accountId], references: [companyId, id], onDelete: Restrict)
+  dealer   Dealer?      @relation(fields: [companyId, dealerId], references: [companyId, id], onDelete: Restrict)
+  supplier Supplier?    @relation(fields: [companyId, supplierId], references: [companyId, id], onDelete: Restrict)
+
+  @@index([companyId, entryId])
+  @@index([companyId, accountId])
+  @@index([companyId, dealerId])
+  @@index([companyId, supplierId])
+  @@map("journal_lines")
+}
+
+/// The first release has one location per company, made when it is first needed.
+model Location {
+  id        String  @id @default(uuid(7)) @db.Uuid
+  companyId String  @map("company_id") @db.Uuid
+  name      String
+  isDefault Boolean @default(false) @map("is_default")
+
+  company   Company         @relation(fields: [companyId], references: [id])
+  movements StockMovement[]
+  balances  StockBalance[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, name])
+  @@map("locations")
+}
+
+/// Every change of stock. Append only. Quantity and value are negative for stock going out.
+model StockMovement {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  itemId       String   @map("item_id") @db.Uuid
+  locationId   String   @map("location_id") @db.Uuid
+  date         DateTime @db.Date
+  /// Such as "opening", "receipt", "consumption", "output", "delivery" or "adjustment".
+  kind         String
+  quantity     Decimal  @db.Decimal(18, 4)
+  value        Decimal  @db.Decimal(18, 2)
+  sourceType   String   @map("source_type")
+  sourceId     String   @map("source_id") @db.Uuid
+  reversalOfId String?  @map("reversal_of_id") @db.Uuid
+  createdBy    String   @map("created_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  item       Item           @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+  location   Location       @relation(fields: [companyId, locationId], references: [companyId, id], onDelete: Restrict)
+  user       User           @relation(fields: [createdBy], references: [id])
+  reversalOf StockMovement? @relation("reversal", fields: [companyId, reversalOfId], references: [companyId, id], onDelete: Restrict)
+  reversedBy StockMovement? @relation("reversal")
+
+  @@unique([companyId, id])
+  @@unique([companyId, reversalOfId])
+  @@index([companyId, itemId, date])
+  @@index([companyId, sourceType, sourceId])
+  @@map("stock_movements")
+}
+
+/// Current stock, kept by src/services/stock.service.ts in the same transaction as the movement.
+/// It can always be rebuilt from the movements. The average cost is value / quantity.
+model StockBalance {
+  companyId    String   @map("company_id") @db.Uuid
+  itemId       String   @map("item_id") @db.Uuid
+  locationId   String   @map("location_id") @db.Uuid
+  quantity     Decimal  @default(0) @db.Decimal(18, 4)
+  value        Decimal  @default(0) @db.Decimal(18, 2)
+  reserved     Decimal  @default(0) @db.Decimal(18, 4)
+  lastMovement DateTime @map("last_movement") @db.Date
+
+  item     Item     @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+  location Location @relation(fields: [companyId, locationId], references: [companyId, id], onDelete: Restrict)
+
+  @@id([companyId, itemId, locationId])
+  @@map("stock_balances")
 }
 
 /// Append only. A database trigger rejects updates and deletes.

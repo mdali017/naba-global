@@ -1,10 +1,12 @@
+import { allPermissions } from "../../config/permissions.js";
+import { addDays, today } from "../../lib/dates.js";
 import { AppError } from "../../lib/errors.js";
 import { verifyPassword } from "../../lib/password.js";
 import { prisma } from "../../lib/prisma.js";
 import { createToken, hashToken } from "../../lib/token.js";
 import { type RequestMeta, writeAudit } from "../../services/audit.service.js";
 import * as repository from "./auth.repository.js";
-import type { AuthContext } from "./auth.repository.js";
+import type { Access, Actor, AuthContext } from "./auth.repository.js";
 import type { LoginInput } from "./auth.schema.js";
 
 const minute = 60_000;
@@ -35,12 +37,12 @@ export async function login({ email, password }: LoginInput, meta: RequestMeta) 
     }
     throw new AppError(401, "INVALID_CREDENTIALS", "Email or password is wrong");
   }
-  if (!user.isActive || !membership) {
+  if (!user.isActive || (!membership && !user.isPlatformAdmin)) {
     throw new AppError(403, "ACCOUNT_DISABLED", "This account has no active access");
   }
 
   const token = createToken();
-  const { companyId } = membership;
+  const companyId = user.isPlatformAdmin ? undefined : membership?.companyId;
 
   await prisma.$transaction(async (tx) => {
     await repository.deleteExpiredSessions(tx, user.id, idleSince());
@@ -68,25 +70,49 @@ export async function login({ email, password }: LoginInput, meta: RequestMeta) 
   return token;
 }
 
-export async function resolveSession(token: string) {
-  const context = await repository.findAuthContext(hashToken(token), idleSince());
-  if (context && Date.now() - context.lastSeenAt.getTime() > touchInterval) {
-    await repository.touchSession(context.sessionId);
-  }
+export function accessOn(day: string, paidUntil: string | null, graceDays: number): Access {
+  if (!paidUntil || day <= paidUntil) return "full";
+  return day <= addDays(paidUntil, graceDays) ? "grace" : "readOnly";
+}
+
+const viewPermissions = allPermissions.filter((permission) => permission.endsWith(".view"));
+
+/** A session inside a company: a member, or a platform admin with the company's permission. */
+export async function resolveSession(token: string): Promise<AuthContext | undefined> {
+  const row = await repository.findAuthContext(hashToken(token), idleSince());
+  if (!row) return undefined;
+  await touch(row);
+
+  const { permissions, modulesOff, graceDays, ...context } = row;
+  const isOn = (permission: string) => !modulesOff.includes(permission.split(".")[0]!);
+  return {
+    ...context,
+    permissions: (context.isSupport ? viewPermissions : (permissions ?? [])).filter(isOn),
+    access: accessOn(today(), context.paidUntil, graceDays),
+  };
+}
+
+export async function resolvePlatformSession(token: string) {
+  const context = await repository.findPlatformContext(hashToken(token), idleSince());
+  if (context) await touch(context);
   return context;
 }
 
-export async function logout(auth: AuthContext, meta: RequestMeta) {
+async function touch({ sessionId, lastSeenAt }: { sessionId: string; lastSeenAt: Date }) {
+  if (Date.now() - lastSeenAt.getTime() > touchInterval) await repository.touchSession(sessionId);
+}
+
+export async function logout(actor: Actor, meta: RequestMeta) {
   await prisma.$transaction(async (tx) => {
-    await repository.deleteSession(tx, auth.sessionId);
+    await repository.deleteSession(tx, actor.sessionId);
     await writeAudit(
       tx,
       {
-        companyId: auth.companyId,
-        actorId: auth.userId,
+        companyId: actor.companyId,
+        actorId: actor.userId,
         action: "auth.logout",
         targetType: "user",
-        targetId: auth.userId,
+        targetId: actor.userId,
       },
       meta,
     );

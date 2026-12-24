@@ -18,6 +18,21 @@ export type ErrorCode =
   | "LAST_ADMIN"
   | "LINK_INVALID"
   | "WRONG_PASSWORD"
+  | "IN_USE"
+  | "NUMBER_TOO_LOW"
+  | "FILE_NOT_ALLOWED"
+  | "CODE_TAKEN"
+  | "ITEM_HAS_STOCK"
+  | "USER_LINKED"
+  | "READ_ONLY"
+  | "USER_LIMIT"
+  | "FILE_NOT_READABLE"
+  | "TOO_MANY_ROWS"
+  | "PERIOD_CLOSED"
+  | "ALREADY_POSTED"
+  | "ALREADY_REVERSED"
+  | "INSUFFICIENT_STOCK"
+  | "BACKDATED"
   | "INTERNAL_ERROR";
 
 export class AppError extends Error {

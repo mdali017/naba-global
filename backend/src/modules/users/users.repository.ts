@@ -6,7 +6,10 @@ import type { ListUsersQuery, UserInput, UserStatus } from "./users.schema.js";
 const memberFields = {
   isActive: true,
   createdAt: true,
-  role: { select: { id: true, name: true, systemKey: true, permissions: true } },
+  role: {
+    select: { id: true, name: true, systemKey: true, permissions: true, assignedOnly: true },
+  },
+  territories: { select: { territory: { select: { id: true, name: true } } } },
   user: {
     select: {
       id: true,
@@ -22,7 +25,7 @@ const memberFields = {
 type MemberRow = Prisma.MembershipGetPayload<{ select: typeof memberFields }>;
 
 /** The password hash stays in here: callers only learn whether there is one. */
-function toMember({ user, role, isActive, createdAt }: MemberRow) {
+function toMember({ user, role, isActive, createdAt, territories }: MemberRow) {
   const active = isActive && user.isActive;
   const status: UserStatus = !active ? "inactive" : user.passwordHash ? "active" : "invited";
   return {
@@ -31,6 +34,7 @@ function toMember({ user, role, isActive, createdAt }: MemberRow) {
     email: user.email,
     status,
     role,
+    territories: territories.map((row) => row.territory),
     createdAt,
     inOtherCompanies: user._count.memberships > 1,
   };
@@ -85,10 +89,19 @@ export async function lockMembers(db: Db, companyId: string) {
   await db.$queryRaw`SELECT id FROM erp.companies WHERE id = ${companyId}::uuid FOR NO KEY UPDATE`;
 }
 
-export function createMember(db: Db, companyId: string, { name, email, roleId }: UserInput) {
-  return db.user.create({
+export async function createMember(db: Db, companyId: string, input: UserInput) {
+  const { name, email, roleId, territoryIds } = input;
+  const { id } = await db.user.create({
     data: { name, email, memberships: { create: { companyId, roleId } } },
     select: { id: true },
+  });
+  await saveTerritories(db, companyId, id, territoryIds);
+  return { id };
+}
+
+async function saveTerritories(db: Db, companyId: string, userId: string, ids: string[]) {
+  await db.membershipTerritory.createMany({
+    data: ids.map((territoryId) => ({ companyId, userId, territoryId })),
   });
 }
 
@@ -96,13 +109,15 @@ export async function updateMember(
   db: Db,
   companyId: string,
   userId: string,
-  { name, email, roleId }: UserInput,
+  { name, email, roleId, territoryIds }: UserInput,
 ) {
   await db.user.update({ where: { id: userId }, data: { name, email } });
   await db.membership.update({
     where: { companyId_userId: { companyId, userId } },
     data: { roleId },
   });
+  await db.membershipTerritory.deleteMany({ where: { companyId, userId } });
+  await saveTerritories(db, companyId, userId, territoryIds);
 }
 
 /** Switching access off also ends the sessions and the unused link, at once. */
@@ -114,6 +129,16 @@ export async function setMemberActive(db: Db, companyId: string, userId: string,
   if (isActive) return;
   await db.session.deleteMany({ where: { companyId, userId } });
   await db.passwordLink.deleteMany({ where: { companyId, userId } });
+}
+
+/** Active users, invited ones included, and how many the company or its plan allows. */
+export async function countUsers(db: Db, companyId: string) {
+  const { userLimit, plan } = await db.company.findUniqueOrThrow({
+    where: { id: companyId },
+    select: { userLimit: true, plan: { select: { userLimit: true } } },
+  });
+  const users = await db.membership.count({ where: { companyId, isActive: true } });
+  return { users, limit: userLimit ?? plan?.userLimit ?? null };
 }
 
 /** Admins who can really sign in. */

@@ -20,3 +20,7 @@ export function useListParams() {
 
   return [params, change] as const;
 }
+
+/** The part of the address that a list sends to the API. */
+export const pickParams = (params: URLSearchParams, names: string[]) =>
+  new URLSearchParams([...params].filter(([name]) => names.includes(name))).toString();

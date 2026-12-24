@@ -1,16 +1,40 @@
 import { expect, type Page, test } from "@playwright/test";
 import { proof } from "./proof";
-import { sessionFile } from "./users";
+import { type Role, sessionFile } from "./users";
 
 const widths = [320, 375, 768, 1024, 1440];
-const pages = [
-  { path: "/login", signedIn: false },
-  { path: "/", signedIn: true },
-  { path: "/orders", signedIn: true },
-  { path: "/set-password", signedIn: false },
-  { path: "/users", signedIn: true },
-  { path: "/users/roles", signedIn: true },
-  { path: "/users/roles/new", signedIn: true },
+const pages: { path: string; as?: Role }[] = [
+  { path: "/login" },
+  { path: "/set-password" },
+  ...[
+    "/",
+    "/orders",
+    "/users",
+    "/users/roles",
+    "/users/roles/new",
+    "/settings",
+    "/settings/numbering",
+    "/settings/lists",
+    "/settings/modules",
+    "/settings/support",
+    "/audit-log",
+    "/products",
+    "/products/new",
+    "/dealers",
+    "/dealers/new",
+    "/suppliers",
+    "/suppliers/new",
+    "/employees",
+    "/employees/new",
+  ].map((path) => ({ path, as: "admin" as const })),
+  ...["/platform", "/platform/companies/new", "/platform/plans", "/platform/activity"].map(
+    (path) => ({ path, as: "platform" as const }),
+  ),
+];
+/** Both languages and both themes, without every combination. */
+const looks = [
+  { locale: "en", theme: "light" },
+  { locale: "bn", theme: "dark" },
 ];
 
 async function open(page: Page, path: string, width: number, locale = "en") {
@@ -29,6 +53,8 @@ const findOverflow = (page: Page) =>
     const screen = document.documentElement.clientWidth;
     return [...document.querySelectorAll("body *")]
       .filter((element) => element.checkVisibility() && !element.closest(".sr-only, svg"))
+      // Tabs may scroll inside their own row, the page itself may not.
+      .filter((element) => !element.parentElement?.closest("nav.overflow-x-auto"))
       .filter((element) => {
         const box = element.getBoundingClientRect();
         return box.width > 1 && (box.right > screen + 1 || box.left < -1);
@@ -45,33 +71,38 @@ const findSmallTargets = (page: Page) =>
       .map((item) => item.outerHTML.slice(0, 120)),
   );
 
-for (const { path, signedIn } of pages) {
+for (const { path, as } of pages) {
   test.describe(path, () => {
-    test.use({ storageState: signedIn ? sessionFile("admin") : undefined });
+    test.use({ storageState: as && sessionFile(as) });
 
-    for (const width of widths) {
-      for (const locale of ["en", "bn"]) {
-        test(`fits a ${width}px screen in ${locale}`, async ({ page }) => {
-          const errors: string[] = [];
-          page.on("console", (message) => {
-            if (message.type() === "error") errors.push(message.text());
-          });
-          page.on("pageerror", (error) => errors.push(error.message));
+    for (const { locale, theme } of looks) {
+      test(`fits every screen in ${locale}, ${theme}`, async ({ page, baseURL }) => {
+        const errors: string[] = [];
+        page.on("console", (message) => {
+          if (message.type() === "error") errors.push(message.text());
+        });
+        page.on("pageerror", (error) => errors.push(error.message));
 
-          await open(page, path, width, locale);
-          await expect(page.locator("html")).toHaveAttribute("lang", locale);
-          await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-          await expect(page.getByRole("main").getByRole("status")).toHaveCount(0);
+        await page.context().addCookies([{ name: "naba_theme", value: theme, url: baseURL! }]);
+        await open(page, path, widths[0]!, locale);
+        await expect(page.locator("html")).toHaveAttribute("lang", locale);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        // The loading state has text for screen readers. An empty status line of a form has not.
+        await expect(page.getByRole("status").locator(".sr-only")).toHaveCount(0);
 
-          expect(await findOverflow(page)).toEqual([]);
+        if (theme === "dark") await proof(page, `phone/pages${path.replaceAll("/", "-")}`);
+        for (const width of widths) {
+          await page.setViewportSize({ width, height: 800 });
+          expect(await findOverflow(page), `${width}px`).toEqual([]);
           const scrollsSideways = await page.evaluate(
             () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
           );
-          expect(scrollsSideways).toBe(false);
-          if (width < 768) expect(await findSmallTargets(page)).toEqual([]);
-          expect(errors).toEqual([]);
-        });
-      }
+          expect(scrollsSideways, `${width}px`).toBe(false);
+          if (width < 768) expect(await findSmallTargets(page), `${width}px`).toEqual([]);
+        }
+        expect(errors).toEqual([]);
+      });
     }
   });
 }
@@ -107,6 +138,11 @@ test.describe("dialogs", () => {
 
 test.describe("menu and settings", () => {
   test.use({ storageState: sessionFile("admin") });
+
+  test("the current tab is in sight on the smallest phone", async ({ page }) => {
+    await open(page, "/settings/support", 320);
+    await expect(page.getByRole("link", { name: "Support access" })).toBeInViewport({ ratio: 0.9 });
+  });
 
   test("phone menu opens, navigates and closes", async ({ page }) => {
     await open(page, "/", 375);

@@ -11,6 +11,7 @@ import { useTheme } from "@/lib/use-theme";
 import { Brand } from "./brand";
 import { LanguageToggle } from "./language-toggle";
 import { MobileDrawer } from "./mobile-drawer";
+import { SessionNotice } from "./session-notice";
 import { SidebarNav } from "./sidebar-nav";
 import { ThemeToggle } from "./theme-toggle";
 import { UserMenu } from "./user-menu";
@@ -65,7 +66,18 @@ export function AppShell({ initialCollapsed, initialTheme, children }: AppShellP
           >
             <CollapseIcon aria-hidden className="size-5" />
           </button>
-          <p className="min-w-0 flex-1 truncate font-medium">{company.name}</p>
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            {company.logoId && (
+              // A private picture of any size: next/image would need to fetch it without the session.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={`/api/v1/settings/logo?v=${company.logoId}`}
+                alt=""
+                className="h-8 max-w-24 shrink-0 object-contain"
+              />
+            )}
+            <p className="truncate font-medium">{company.name}</p>
+          </div>
           <div className="hidden items-center gap-2 sm:flex">
             <LanguageToggle />
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
@@ -73,6 +85,7 @@ export function AppShell({ initialCollapsed, initialTheme, children }: AppShellP
           <UserMenu theme={theme} onToggleTheme={toggleTheme} />
         </header>
 
+        <SessionNotice />
         <main
           id="content"
           tabIndex={-1}
