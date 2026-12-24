@@ -82,6 +82,12 @@ model Company {
   dealerAllocations DealerAllocation[]
   commissions       Commission[]
   followUps         FollowUp[]
+  vouchers          Voucher[]
+  bankMatches       BankMatch[]
+  salaries          Salary[]
+  salaryPayments    SalaryPayment[]
+  backups           Backup[]
+  restoreRequests   RestoreRequest[]
 
   @@map("companies")
 }
@@ -554,11 +560,13 @@ model Employee {
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company     Company      @relation(fields: [companyId], references: [id])
-  designation MasterValue? @relation("designation", fields: [companyId, designationId], references: [companyId, id], onDelete: Restrict)
-  department  MasterValue? @relation("department", fields: [companyId, departmentId], references: [companyId, id], onDelete: Restrict)
-  photo       StoredFile?  @relation(fields: [companyId, photoId], references: [companyId, id], onDelete: Restrict)
-  membership  Membership?  @relation(fields: [companyId, userId], references: [companyId, userId], onDelete: Restrict)
+  company        Company         @relation(fields: [companyId], references: [id])
+  designation    MasterValue?    @relation("designation", fields: [companyId, designationId], references: [companyId, id], onDelete: Restrict)
+  department     MasterValue?    @relation("department", fields: [companyId, departmentId], references: [companyId, id], onDelete: Restrict)
+  photo          StoredFile?     @relation(fields: [companyId, photoId], references: [companyId, id], onDelete: Restrict)
+  membership     Membership?     @relation(fields: [companyId, userId], references: [companyId, userId], onDelete: Restrict)
+  salaries       Salary[]
+  salaryPayments SalaryPayment[]
 
   @@unique([companyId, id])
   @@unique([companyId, photoId])
@@ -604,6 +612,8 @@ model Account {
   dealerPayments   DealerPayment[]
   dealerRefunds    DealerRefund[]
   commissions      Commission[]
+  voucherLines     VoucherLine[]
+  salaryPayments   SalaryPayment[]
 
   @@unique([companyId, id])
   @@unique([companyId, code])
@@ -654,10 +664,11 @@ model JournalLine {
   dealerId   String? @map("dealer_id") @db.Uuid
   supplierId String? @map("supplier_id") @db.Uuid
 
-  entry    JournalEntry @relation(fields: [companyId, entryId], references: [companyId, id], onDelete: Restrict)
-  account  Account      @relation(fields: [companyId, accountId], references: [companyId, id], onDelete: Restrict)
-  dealer   Dealer?      @relation(fields: [companyId, dealerId], references: [companyId, id], onDelete: Restrict)
-  supplier Supplier?    @relation(fields: [companyId, supplierId], references: [companyId, id], onDelete: Restrict)
+  entry     JournalEntry @relation(fields: [companyId, entryId], references: [companyId, id], onDelete: Restrict)
+  account   Account      @relation(fields: [companyId, accountId], references: [companyId, id], onDelete: Restrict)
+  dealer    Dealer?      @relation(fields: [companyId, dealerId], references: [companyId, id], onDelete: Restrict)
+  supplier  Supplier?    @relation(fields: [companyId, supplierId], references: [companyId, id], onDelete: Restrict)
+  bankMatch BankMatch?
 
   @@index([companyId, entryId])
   @@index([companyId, accountId])
@@ -1456,6 +1467,10 @@ model SalesReturnLine {
   good          Decimal @db.Decimal(18, 4)
   /// Cannot be sold any more. Its cost becomes a loss.
   damaged       Decimal @default(0) @db.Decimal(18, 4)
+  /// What was taken back for this line. Set when it is posted.
+  netAmount     Decimal @default(0) @map("net_amount") @db.Decimal(18, 2)
+  taxAmount     Decimal @default(0) @map("tax_amount") @db.Decimal(18, 2)
+  costAmount    Decimal @default(0) @map("cost_amount") @db.Decimal(18, 2)
 
   return      SalesReturn @relation(fields: [companyId, returnId], references: [companyId, id], onDelete: Cascade)
   invoiceLine InvoiceLine @relation(fields: [companyId, invoiceLineId], references: [companyId, id], onDelete: Restrict)
@@ -1695,6 +1710,211 @@ model FollowUp {
   @@index([companyId, dealerId])
   @@index([companyId, nextDate])
   @@map("follow_ups")
+}
+
+/// What a voucher is about. It decides which accounts can be chosen.
+enum VoucherType {
+  EXPENSE
+  INCOME
+  /// Between two of our own cash boxes or banks.
+  TRANSFER
+  /// The owner puts money in.
+  CAPITAL
+  /// The owner takes money out.
+  DRAWING
+  LOAN
+  REPAYMENT
+  /// Something that is used for years, such as a machine.
+  ASSET
+  /// What was in a cash box or bank when the company started here.
+  OPENING
+  /// Lines by hand.
+  JOURNAL
+
+  @@map("voucher_type")
+}
+
+/// Money that moves without a dealer or supplier, and journals by hand. PENDING until approved.
+model Voucher {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  companyId  String         @map("company_id") @db.Uuid
+  number     String
+  type       VoucherType
+  date       DateTime       @db.Date
+  /// What it is for, such as "Office rent December". The name of an asset.
+  title      String
+  /// Total of the debits.
+  amount     Decimal        @db.Decimal(18, 2)
+  reference  String?
+  note       String?
+  status     DocumentStatus @default(PENDING)
+  createdBy  String         @map("created_by") @db.Uuid
+  approvedBy String?        @map("approved_by") @db.Uuid
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company Company       @relation(fields: [companyId], references: [id])
+  lines   VoucherLine[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@index([companyId, date])
+  @@map("vouchers")
+}
+
+model VoucherLine {
+  id        String  @id @default(uuid(7)) @db.Uuid
+  companyId String  @map("company_id") @db.Uuid
+  voucherId String  @map("voucher_id") @db.Uuid
+  position  Int     @db.SmallInt
+  accountId String  @map("account_id") @db.Uuid
+  debit     Decimal @default(0) @db.Decimal(18, 2)
+  credit    Decimal @default(0) @db.Decimal(18, 2)
+
+  voucher Voucher @relation(fields: [companyId, voucherId], references: [companyId, id], onDelete: Cascade)
+  account Account @relation(fields: [companyId, accountId], references: [companyId, id], onDelete: Restrict)
+
+  @@index([companyId, voucherId])
+  @@map("voucher_lines")
+}
+
+/// A line of a bank account that someone found on the bank statement.
+model BankMatch {
+  lineId    String   @id @map("line_id") @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  matchedBy String   @map("matched_by") @db.Uuid
+  matchedAt DateTime @default(now()) @map("matched_at") @db.Timestamptz(3)
+
+  company Company     @relation(fields: [companyId], references: [id])
+  line    JournalLine @relation(fields: [lineId], references: [id], onDelete: Restrict)
+
+  @@index([companyId])
+  @@map("bank_matches")
+}
+
+/// What someone earned in a month. Paid in one or more parts.
+model Salary {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  companyId   String         @map("company_id") @db.Uuid
+  number      String
+  employeeId  String         @map("employee_id") @db.Uuid
+  /// First day of the month.
+  month       DateTime       @db.Date
+  payable     Decimal        @db.Decimal(18, 2)
+  /// Not paid at all, such as for days not worked.
+  deduction   Decimal        @default(0) @db.Decimal(18, 2)
+  /// Paid earlier as an advance.
+  advanceUsed Decimal        @default(0) @map("advance_used") @db.Decimal(18, 2)
+  note        String?
+  status      DocumentStatus @default(DRAFT)
+  createdBy   String         @map("created_by") @db.Uuid
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company  Company         @relation(fields: [companyId], references: [id])
+  employee Employee        @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict)
+  payments SalaryPayment[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@index([companyId, employeeId])
+  @@index([companyId, month])
+  @@map("salaries")
+}
+
+/// Money paid to an employee: a part of a salary, or an advance on a later one.
+model SalaryPayment {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  companyId  String         @map("company_id") @db.Uuid
+  number     String
+  employeeId String         @map("employee_id") @db.Uuid
+  /// Empty for an advance.
+  salaryId   String?        @map("salary_id") @db.Uuid
+  date       DateTime       @db.Date
+  amount     Decimal        @db.Decimal(18, 2)
+  method     PaymentMethod
+  accountId  String         @map("account_id") @db.Uuid
+  reference  String?
+  status     DocumentStatus @default(POSTED)
+  createdBy  String         @map("created_by") @db.Uuid
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company  Company  @relation(fields: [companyId], references: [id])
+  employee Employee @relation(fields: [companyId, employeeId], references: [companyId, id], onDelete: Restrict)
+  salary   Salary?  @relation(fields: [companyId, salaryId], references: [companyId, id], onDelete: Restrict)
+  account  Account  @relation(fields: [companyId, accountId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@index([companyId, employeeId])
+  @@index([companyId, salaryId])
+  @@map("salary_payments")
+}
+
+enum BackupStatus {
+  RUNNING
+  DONE
+  FAILED
+
+  @@map("backup_status")
+}
+
+/// A copy of everything one company has, in a file on the server.
+model Backup {
+  id         String       @id @default(uuid(7)) @db.Uuid
+  companyId  String       @map("company_id") @db.Uuid
+  status     BackupStatus @default(RUNNING)
+  /// Empty when it was made by itself.
+  createdBy  String?      @map("created_by") @db.Uuid
+  startedAt  DateTime     @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt DateTime?    @map("finished_at") @db.Timestamptz(3)
+  size       Int?
+  /// SHA-256 of the file, to see that nothing in it changed.
+  checksum   String?
+  /// How many rows of each table.
+  counts     Json?
+  /// Set when the file was removed because newer ones exist.
+  removedAt  DateTime?    @map("removed_at") @db.Timestamptz(3)
+
+  company  Company          @relation(fields: [companyId], references: [id])
+  requests RestoreRequest[]
+
+  @@unique([companyId, id])
+  @@index([companyId, startedAt])
+  @@map("backups")
+}
+
+enum RestoreStatus {
+  PENDING
+  REJECTED
+  DONE
+  FAILED
+
+  @@map("restore_status")
+}
+
+/// Asked for by a company, decided by the platform. The copy becomes a company of its own, so
+/// nothing that exists is ever overwritten.
+model RestoreRequest {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  companyId       String        @map("company_id") @db.Uuid
+  backupId        String        @map("backup_id") @db.Uuid
+  reason          String
+  status          RestoreStatus @default(PENDING)
+  requestedBy     String        @map("requested_by") @db.Uuid
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedBy       String?       @map("decided_by") @db.Uuid
+  decidedAt       DateTime?     @map("decided_at") @db.Timestamptz(3)
+  targetCompanyId String?       @map("target_company_id") @db.Uuid
+  /// Totals of the copy next to those of the backup.
+  result          Json?
+
+  company Company @relation(fields: [companyId], references: [id])
+  backup  Backup  @relation(fields: [companyId, backupId], references: [companyId, id], onDelete: Restrict)
+
+  @@index([companyId])
+  @@map("restore_requests")
 }
 
 /// Append only. A database trigger rejects updates and deletes.

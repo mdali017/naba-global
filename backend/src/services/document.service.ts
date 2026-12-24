@@ -20,6 +20,9 @@ const tables = {
   receipt: "dealer_payments",
   dealerRefund: "dealer_refunds",
   commission: "commissions",
+  voucher: "vouchers",
+  salary: "salaries",
+  salaryPayment: "salary_payments",
 } as const satisfies Partial<Record<DocumentType, string>>;
 
 export type DocumentKind = keyof typeof tables;

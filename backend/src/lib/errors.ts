@@ -55,6 +55,9 @@ export type ErrorCode =
   | "HAS_ALLOCATIONS"
   | "PRINT_UNAVAILABLE"
   | "BIN_MISSING"
+  | "SALARY_EXISTS"
+  | "NOT_BALANCED"
+  | "BOOKS_DISAGREE"
   | "INTERNAL_ERROR";
 
 export class AppError extends Error {

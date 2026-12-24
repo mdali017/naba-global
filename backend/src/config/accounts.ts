@@ -12,11 +12,15 @@ export const builtInAccounts = {
   tradingGoods: { code: "1230", name: "Stock: trading goods", type: "ASSET" },
   scrap: { code: "1240", name: "Stock: scrap that can be sold", type: "ASSET" },
   supplierAdvances: { code: "1300", name: "Advances to suppliers", type: "ASSET" },
+  employeeAdvances: { code: "1310", name: "Advances to employees", type: "ASSET" },
+  fixedAssets: { code: "1500", name: "Fixed assets", type: "ASSET" },
   inputTax: { code: "1400", name: "Input VAT", type: "ASSET" },
   payables: { code: "2000", name: "Supplier payables", type: "LIABILITY" },
   receivedNotInvoiced: { code: "2010", name: "Goods received, not invoiced", type: "LIABILITY" },
   dealerAdvances: { code: "2100", name: "Advances from dealers", type: "LIABILITY" },
   commissionsPayable: { code: "2150", name: "Dealer commissions to settle", type: "LIABILITY" },
+  salariesPayable: { code: "2160", name: "Salaries to pay", type: "LIABILITY" },
+  loans: { code: "2500", name: "Loans", type: "LIABILITY" },
   outputTax: { code: "2200", name: "Output VAT", type: "LIABILITY" },
   capital: { code: "3000", name: "Owner's capital", type: "EQUITY" },
   drawings: { code: "3100", name: "Owner's drawings", type: "EQUITY" },
@@ -32,6 +36,7 @@ export const builtInAccounts = {
   purchaseDifferences: { code: "5300", name: "Purchase price differences", type: "EXPENSE" },
   salaries: { code: "6000", name: "Salaries", type: "EXPENSE" },
   commissions: { code: "6100", name: "Dealer commissions", type: "EXPENSE" },
+  financeCosts: { code: "6800", name: "Interest and bank charges", type: "EXPENSE" },
   otherExpenses: { code: "6900", name: "Other expenses", type: "EXPENSE" },
 } satisfies Record<string, BuiltIn>;
 

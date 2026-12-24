@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { accountsRoutes } from "./modules/accounts/accounts.routes.js";
 import { auditLogRoutes } from "./modules/audit-log/audit-log.routes.js";
 import { authRoutes } from "./modules/auth/auth.routes.js";
 import { commissionsRoutes } from "./modules/commissions/commissions.routes.js";
@@ -22,6 +23,7 @@ import { purchaseOrdersRoutes } from "./modules/purchase-orders/purchase-orders.
 import { purchaseReturnsRoutes } from "./modules/purchase-returns/purchase-returns.routes.js";
 import { receivablesRoutes } from "./modules/receivables/receivables.routes.js";
 import { rolesRoutes } from "./modules/roles/roles.routes.js";
+import { salariesRoutes, salaryPaymentsRoutes } from "./modules/salaries/salaries.routes.js";
 import { salesReturnsRoutes } from "./modules/sales-returns/sales-returns.routes.js";
 import { settingsRoutes } from "./modules/settings/settings.routes.js";
 import { supplierBillsRoutes } from "./modules/supplier-bills/supplier-bills.routes.js";
@@ -50,6 +52,9 @@ apiRoutes.use("/supplier-bills", supplierBillsRoutes);
 apiRoutes.use("/supplier-payments", supplierPaymentsRoutes);
 apiRoutes.use("/inventory", inventoryRoutes);
 apiRoutes.use("/production", productionRoutes);
+apiRoutes.use("/accounts", accountsRoutes);
+apiRoutes.use("/salaries", salariesRoutes);
+apiRoutes.use("/salary-payments", salaryPaymentsRoutes);
 apiRoutes.use("/pricing", pricingRoutes);
 apiRoutes.use("/orders", ordersRoutes);
 apiRoutes.use("/deliveries", deliveriesRoutes);

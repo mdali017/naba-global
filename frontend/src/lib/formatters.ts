@@ -45,6 +45,7 @@ export function createFormatters(locale: Locale) {
   });
   const monthName = new Intl.DateTimeFormat(tag, { month: "long", timeZone });
   const month = new Intl.DateTimeFormat(tag, { month: "short", timeZone });
+  const monthYear = new Intl.DateTimeFormat(tag, { month: "short", year: "numeric", timeZone });
 
   return {
     /** Exact amount for documents and tables: ৳12,34,567.50 */
@@ -61,5 +62,7 @@ export function createFormatters(locale: Locale) {
     /** Full name of month 1 to 12. */
     monthName: (month: number) => monthName.format(Date.UTC(2000, month - 1, 15)),
     month: (iso: string) => month.format(new Date(iso)),
+    /** A month such as 2026-12. */
+    monthYear: (value: string) => monthYear.format(new Date(`${value}-15`)),
   };
 }

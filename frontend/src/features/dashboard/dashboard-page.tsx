@@ -23,7 +23,7 @@ import {
 const quickActions = [
   { label: "newOrder", href: "/orders/new", permission: "orders.create" },
   { label: "receivePayment", href: "/payments/new", permission: "payments.create" },
-  { label: "addExpense", href: "/accounts", permission: "accounts.create" },
+  { label: "addExpense", href: "/accounts/new", permission: "accounts.create" },
   { label: "addProduction", href: "/production/new", permission: "production.create" },
 ] as const;
 
