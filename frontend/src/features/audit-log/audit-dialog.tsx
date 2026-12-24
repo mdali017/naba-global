@@ -14,6 +14,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stri
 export function AuditDialog({ record, onClose }: { record: AuditRecord; onClose: () => void }) {
   const t = useTranslations("AuditLog");
   const fieldT = useTranslations("AuditFields");
+  const wordsT = useTranslations("AuditValues");
   const format = useFormatters();
   const actionName = useActionName();
   const { before, after, actor, createdAt, action, reason, ip } = record;
@@ -27,7 +28,9 @@ export function AuditDialog({ record, onClose }: { record: AuditRecord; onClose:
     if (value === null || value === undefined || value === "") return "–";
     if (typeof value === "boolean") return t(value ? "yes" : "no");
     if (Array.isArray(value)) return value.map(show).join(", ") || "–";
-    return typeof value === "object" ? JSON.stringify(value) : String(value);
+    if (typeof value === "object") return JSON.stringify(value);
+    const text = String(value);
+    return wordsT.has(text as "DRAFT") ? wordsT(text as "DRAFT") : text;
   };
   const columns: Column<Change>[] = [
     {

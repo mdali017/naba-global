@@ -81,6 +81,8 @@ test.describe("company admin", () => {
     await dialog.getByRole("button", { name: "Import 1" }).click();
     await expect(dialog.getByText("1 added")).toBeVisible();
     await dialog.getByRole("button", { name: "Done" }).click();
+    // Other tests add products too, so it may be on another page of the list.
+    await page.getByLabel("Search").fill("WP-001-5L");
     await expect(rowOf(page, "WP-001-5L")).toBeVisible();
 
     await page.getByRole("button", { name: "Import" }).click();

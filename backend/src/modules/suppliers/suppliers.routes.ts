@@ -11,6 +11,7 @@ import {
   deleteSupplier,
   exportSuppliers,
   getSupplier,
+  listOptions,
   listSuppliers,
   updateSupplier,
 } from "./suppliers.controller.js";
@@ -26,6 +27,7 @@ const query = validateQuery(listSuppliersSchema);
 suppliersRoutes.use(authenticate);
 suppliersRoutes.get("/", view, query, listSuppliers);
 suppliersRoutes.get("/export", requirePermission("suppliers.export"), query, exportSuppliers);
+suppliersRoutes.get("/options", view, listOptions);
 addImportRoutes(suppliersRoutes, supplierImport);
 suppliersRoutes.post("/", change, validateBody(newSupplierSchema), createSupplier);
 suppliersRoutes.get("/:id", view, validateId, getSupplier);

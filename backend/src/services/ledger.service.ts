@@ -12,8 +12,10 @@ import { takeNumber, takeNumbers } from "./sequence.service.js";
 
 export type Actor = { companyId: string; userId: string };
 
-export type JournalLineInput = {
-  account: AccountKey;
+export type JournalLineInput = (
+  | { account: AccountKey }
+  | { /** For accounts the company made itself, such as a bank account. */ accountId: string }
+) & {
   debit?: DecimalValue;
   credit?: DecimalValue;
   dealerId?: string;
@@ -27,6 +29,7 @@ export type JournalInput = {
   sourceType: string;
   sourceId: string;
   event: string;
+  sourceNumber?: string;
   description?: string;
   lines: JournalLineInput[];
 };
@@ -95,7 +98,9 @@ export async function postJournals(db: Db, { companyId, userId }: Actor, inputs:
   for (const date of new Set(inputs.map((input) => input.date))) {
     await assertOpen(db, companyId, date);
   }
-  const keys = entries.flatMap((entry) => entry.lines.map((line) => line.account));
+  const keys = entries.flatMap((entry) =>
+    entry.lines.flatMap((line) => ("account" in line ? [line.account] : [])),
+  );
   const accounts = await findAccounts(db, companyId, keys);
   const numbers = await takeNumbers(db, companyId, "journal", entries.length);
 
@@ -109,6 +114,7 @@ export async function postJournals(db: Db, { companyId, userId }: Actor, inputs:
         sourceType: entry.sourceType,
         sourceId: entry.sourceId,
         event: entry.event,
+        sourceNumber: entry.sourceNumber,
         description: entry.description,
         postedBy: userId,
       })),
@@ -122,7 +128,7 @@ export async function postJournals(db: Db, { companyId, userId }: Actor, inputs:
       entry.lines.map((line) => ({
         companyId,
         entryId: entry.id,
-        accountId: accounts.get(line.account)!,
+        accountId: "account" in line ? accounts.get(line.account)! : line.accountId,
         debit: moneyText(line.debit),
         credit: moneyText(line.credit),
         dealerId: line.dealerId,
@@ -164,6 +170,7 @@ export async function reverseJournal(
         sourceType: entry.sourceType,
         sourceId: entry.sourceId,
         event: `${entry.event}/reversal`,
+        sourceNumber: entry.sourceNumber,
         description: entry.description,
         reversalOfId: entry.id,
         reason,
@@ -184,6 +191,21 @@ export async function reverseJournal(
     if (!isUniqueViolation(error)) throw error;
     throw new AppError(409, "ALREADY_REVERSED", "This was already reversed");
   }
+}
+
+/** Reverses everything that was posted for a document. */
+export async function reverseSource(
+  db: Db,
+  actor: Actor,
+  source: { sourceType: string; sourceId: string },
+  reversal: Reversal,
+) {
+  const entries = await db.journalEntry.findMany({
+    where: { companyId: actor.companyId, ...source, reversalOfId: null, reversedBy: null },
+    select: { id: true },
+    orderBy: { number: "asc" },
+  });
+  for (const { id } of entries) await reverseJournal(db, actor, id, reversal);
 }
 
 type Party = "dealer" | "supplier";

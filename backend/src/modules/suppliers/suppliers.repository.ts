@@ -49,6 +49,13 @@ export async function findSuppliers(
   return { rows, total };
 }
 
+export const findSupplierOptions = (companyId: string) =>
+  prisma.supplier.findMany({
+    where: { companyId, isActive: true },
+    select: { id: true, code: true, name: true, paymentDays: true },
+    orderBy: [{ name: "asc" }, { code: "asc" }],
+  });
+
 export const findSupplier = (db: Db, companyId: string, id: string) =>
   db.supplier.findFirst({ where: { companyId, id }, select: supplierFields });
 

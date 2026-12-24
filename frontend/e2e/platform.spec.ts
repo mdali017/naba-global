@@ -1,7 +1,7 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { newEmail, rowOf, signInElsewhere, unique } from "./helpers";
 import { proof } from "./proof";
-import { sessionFile } from "./users";
+import { emailOf, sessionFile } from "./users";
 
 type NewCompany = { plan?: string; paidUntil?: string; graceDays?: string; picture?: string };
 
@@ -64,7 +64,9 @@ test.describe("platform super admin", () => {
     await proof(owner, "platform/05-user-limit");
   });
 
-  test("looks at a company only with its permission, and can suspend it", async ({ page, browser }) => {
+  test("looks at a company only with its permission, and can suspend it", async ({ browser }) => {
+    // Looking at a company changes the session, so this test may not share one with the others.
+    const page = await signInElsewhere(browser, emailOf("platform"));
     const company = unique("Helped Company");
     const owner = await onboard(page, browser, company);
     const dialog = page.getByRole("dialog");

@@ -1,15 +1,16 @@
-import type { AccountType } from "../generated/prisma/enums.js";
+import type { AccountType, MoneyKind } from "../generated/prisma/enums.js";
 
-type BuiltIn = { code: string; name: string; type: AccountType };
+type BuiltIn = { code: string; name: string; type: AccountType; moneyKind?: MoneyKind };
 
 /** The chart of accounts every company starts with. The posting rules find accounts by their key. */
 export const builtInAccounts = {
-  cash: { code: "1000", name: "Cash", type: "ASSET" },
+  cash: { code: "1000", name: "Cash", type: "ASSET", moneyKind: "CASH" },
   receivables: { code: "1100", name: "Dealer receivables", type: "ASSET" },
   rawMaterials: { code: "1200", name: "Stock: raw materials", type: "ASSET" },
   packaging: { code: "1210", name: "Stock: packaging", type: "ASSET" },
   finishedGoods: { code: "1220", name: "Stock: finished goods", type: "ASSET" },
   tradingGoods: { code: "1230", name: "Stock: trading goods", type: "ASSET" },
+  scrap: { code: "1240", name: "Stock: scrap that can be sold", type: "ASSET" },
   supplierAdvances: { code: "1300", name: "Advances to suppliers", type: "ASSET" },
   inputTax: { code: "1400", name: "Input VAT", type: "ASSET" },
   payables: { code: "2000", name: "Supplier payables", type: "LIABILITY" },
@@ -26,6 +27,7 @@ export const builtInAccounts = {
   costOfSales: { code: "5000", name: "Cost of goods sold", type: "EXPENSE" },
   productionCosts: { code: "5100", name: "Labour and overhead put into production", type: "EXPENSE" },
   stockLosses: { code: "5200", name: "Stock losses and adjustments", type: "EXPENSE" },
+  purchaseDifferences: { code: "5300", name: "Purchase price differences", type: "EXPENSE" },
   salaries: { code: "6000", name: "Salaries", type: "EXPENSE" },
   commissions: { code: "6100", name: "Dealer commissions", type: "EXPENSE" },
   otherExpenses: { code: "6900", name: "Other expenses", type: "EXPENSE" },

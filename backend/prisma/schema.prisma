@@ -45,22 +45,30 @@ model Company {
   createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  plan          Plan?              @relation(fields: [planId], references: [id], onDelete: Restrict)
-  supportGrants SupportGrant[]
-  profile       CompanyProfile?
-  roles         Role[]
-  memberships   Membership[]
-  auditLogs     AuditLog[]
-  files         StoredFile[]
-  masterValues  MasterValue[]
-  sequences     DocumentSequence[]
-  items         Item[]
-  dealers       Dealer[]
-  suppliers     Supplier[]
-  employees     Employee[]
-  accounts      Account[]
-  journals      JournalEntry[]
-  locations     Location[]
+  plan             Plan?              @relation(fields: [planId], references: [id], onDelete: Restrict)
+  supportGrants    SupportGrant[]
+  profile          CompanyProfile?
+  roles            Role[]
+  memberships      Membership[]
+  auditLogs        AuditLog[]
+  files            StoredFile[]
+  masterValues     MasterValue[]
+  sequences        DocumentSequence[]
+  items            Item[]
+  dealers          Dealer[]
+  suppliers        Supplier[]
+  employees        Employee[]
+  accounts         Account[]
+  journals         JournalEntry[]
+  locations        Location[]
+  purchaseOrders   PurchaseOrder[]
+  goodsReceipts    GoodsReceipt[]
+  supplierBills    SupplierBill[]
+  supplierPayments SupplierPayment[]
+  purchaseReturns  PurchaseReturn[]
+  stockAdjustments StockAdjustment[]
+  productions      Production[]
+  attachments      Attachment[]
 
   @@map("companies")
 }
@@ -104,6 +112,7 @@ model StoredFile {
   logoProfile   CompanyProfile?
   itemImage     Item?
   employeePhoto Employee?
+  attachment    Attachment?
 
   @@unique([companyId, id])
   @@map("files")
@@ -145,6 +154,8 @@ model MasterValue {
   priceListDealers     Dealer[]              @relation("priceList")
   departmentEmployees  Employee[]            @relation("department")
   designationEmployees Employee[]            @relation("designation")
+  orderLines           PurchaseOrderLine[]
+  productionLines      ProductionLine[]
   members              MembershipTerritory[]
 
   @@unique([companyId, id])
@@ -341,18 +352,24 @@ model Item {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company    Company         @relation(fields: [companyId], references: [id])
-  category   MasterValue?    @relation("category", fields: [companyId, categoryId], references: [companyId, id], onDelete: Restrict)
-  brand      MasterValue?    @relation("brand", fields: [companyId, brandId], references: [companyId, id], onDelete: Restrict)
-  size       MasterValue?    @relation("size", fields: [companyId, sizeId], references: [companyId, id], onDelete: Restrict)
-  shade      MasterValue?    @relation("shade", fields: [companyId, shadeId], references: [companyId, id], onDelete: Restrict)
-  unit       MasterValue     @relation("unit", fields: [companyId, unitId], references: [companyId, id], onDelete: Restrict)
-  image      StoredFile?     @relation(fields: [companyId, imageId], references: [companyId, id], onDelete: Restrict)
-  units      ItemUnit[]
-  listPrices ItemListPrice[]
-  prices     ItemPrice[]
-  movements  StockMovement[]
-  balances   StockBalance[]
+  company         Company               @relation(fields: [companyId], references: [id])
+  category        MasterValue?          @relation("category", fields: [companyId, categoryId], references: [companyId, id], onDelete: Restrict)
+  brand           MasterValue?          @relation("brand", fields: [companyId, brandId], references: [companyId, id], onDelete: Restrict)
+  size            MasterValue?          @relation("size", fields: [companyId, sizeId], references: [companyId, id], onDelete: Restrict)
+  shade           MasterValue?          @relation("shade", fields: [companyId, shadeId], references: [companyId, id], onDelete: Restrict)
+  unit            MasterValue           @relation("unit", fields: [companyId, unitId], references: [companyId, id], onDelete: Restrict)
+  image           StoredFile?           @relation(fields: [companyId, imageId], references: [companyId, id], onDelete: Restrict)
+  units           ItemUnit[]
+  listPrices      ItemListPrice[]
+  prices          ItemPrice[]
+  movements       StockMovement[]
+  balances        StockBalance[]
+  orderLines      PurchaseOrderLine[]
+  receiptLines    GoodsReceiptLine[]
+  returnLines     PurchaseReturnLine[]
+  adjustmentLines StockAdjustmentLine[]
+  productions     Production[]
+  productionLines ProductionLine[]
 
   @@unique([companyId, id])
   @@unique([companyId, imageId])
@@ -476,8 +493,11 @@ model Supplier {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company      Company       @relation(fields: [companyId], references: [id])
+  company      Company           @relation(fields: [companyId], references: [id])
   journalLines JournalLine[]
+  orders       PurchaseOrder[]
+  bills        SupplierBill[]
+  payments     SupplierPayment[]
 
   @@unique([companyId, id])
   @@map("suppliers")
@@ -523,6 +543,14 @@ enum AccountType {
   @@map("account_type")
 }
 
+enum MoneyKind {
+  CASH
+  BANK
+  MOBILE
+
+  @@map("money_kind")
+}
+
 /// Chart of accounts. Built-in accounts have a key from src/config/accounts.ts.
 model Account {
   id        String      @id @default(uuid(7)) @db.Uuid
@@ -531,12 +559,15 @@ model Account {
   name      String
   type      AccountType
   systemKey String?     @map("system_key")
+  /// Set for accounts that money is paid from or into.
+  moneyKind MoneyKind?  @map("money_kind")
   isActive  Boolean     @default(true) @map("is_active")
   createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company Company       @relation(fields: [companyId], references: [id])
-  lines   JournalLine[]
+  company          Company           @relation(fields: [companyId], references: [id])
+  lines            JournalLine[]
+  supplierPayments SupplierPayment[]
 
   @@unique([companyId, id])
   @@unique([companyId, code])
@@ -554,6 +585,8 @@ model JournalEntry {
   sourceType   String   @map("source_type")
   sourceId     String   @map("source_id") @db.Uuid
   event        String
+  /// Number of the document, for statements.
+  sourceNumber String?  @map("source_number")
   description  String?
   reversalOfId String?  @map("reversal_of_id") @db.Uuid
   reason       String?
@@ -626,6 +659,8 @@ model StockMovement {
   value        Decimal  @db.Decimal(18, 2)
   sourceType   String   @map("source_type")
   sourceId     String   @map("source_id") @db.Uuid
+  /// Number of the document, for the stock card.
+  sourceNumber String?  @map("source_number")
   reversalOfId String?  @map("reversal_of_id") @db.Uuid
   createdBy    String   @map("created_by") @db.Uuid
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -659,6 +694,398 @@ model StockBalance {
 
   @@id([companyId, itemId, locationId])
   @@map("stock_balances")
+}
+
+/// A file that belongs to a document, such as a supplier's invoice or a payment slip.
+model Attachment {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  companyId  String   @map("company_id") @db.Uuid
+  /// Such as "purchaseOrder", with the id of that document.
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id") @db.Uuid
+  fileId     String   @map("file_id") @db.Uuid
+  name       String
+  createdBy  String   @map("created_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company Company    @relation(fields: [companyId], references: [id])
+  file    StoredFile @relation(fields: [companyId, fileId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, fileId])
+  @@index([companyId, targetType, targetId])
+  @@map("attachments")
+}
+
+enum OrderStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  PARTLY_RECEIVED
+  RECEIVED
+  /// The rest will not come any more.
+  CLOSED
+  CANCELLED
+
+  @@map("purchase_order_status")
+}
+
+model PurchaseOrder {
+  id           String      @id @default(uuid(7)) @db.Uuid
+  companyId    String      @map("company_id") @db.Uuid
+  number       String
+  supplierId   String      @map("supplier_id") @db.Uuid
+  date         DateTime    @db.Date
+  expectedDate DateTime?   @map("expected_date") @db.Date
+  status       OrderStatus @default(DRAFT)
+  /// Transport and similar costs, shared out over the items by value.
+  landedCost   Decimal     @default(0) @map("landed_cost") @db.Decimal(18, 2)
+  note         String?
+  createdBy    String      @map("created_by") @db.Uuid
+  approvedBy   String?     @map("approved_by") @db.Uuid
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company  Company             @relation(fields: [companyId], references: [id])
+  supplier Supplier            @relation(fields: [companyId, supplierId], references: [companyId, id], onDelete: Restrict)
+  lines    PurchaseOrderLine[]
+  receipts GoodsReceipt[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@index([companyId, status])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderLine {
+  id        String  @id @default(uuid(7)) @db.Uuid
+  companyId String  @map("company_id") @db.Uuid
+  orderId   String  @map("order_id") @db.Uuid
+  position  Int     @db.SmallInt
+  itemId    String  @map("item_id") @db.Uuid
+  unitId    String  @map("unit_id") @db.Uuid
+  /// How many stock units one of this unit is, as it was when the order was made.
+  factor    Decimal @db.Decimal(18, 6)
+  quantity  Decimal @db.Decimal(18, 4)
+  unitCost  Decimal @map("unit_cost") @db.Decimal(18, 6)
+  /// For the whole line.
+  discount  Decimal @default(0) @db.Decimal(18, 2)
+  /// Percent.
+  taxRate   Decimal @default(0) @map("tax_rate") @db.Decimal(5, 2)
+
+  order        PurchaseOrder      @relation(fields: [companyId, orderId], references: [companyId, id], onDelete: Cascade)
+  item         Item               @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+  unit         MasterValue        @relation(fields: [companyId, unitId], references: [companyId, id], onDelete: Restrict)
+  receiptLines GoodsReceiptLine[]
+
+  @@unique([companyId, id])
+  @@index([companyId, orderId])
+  @@map("purchase_order_lines")
+}
+
+/// DRAFT can be changed. PENDING waits for approval. POSTED is final and can only be reversed.
+enum DocumentStatus {
+  DRAFT
+  PENDING
+  POSTED
+  REVERSED
+  CANCELLED
+
+  @@map("document_status")
+}
+
+model GoodsReceipt {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  companyId     String         @map("company_id") @db.Uuid
+  number        String
+  orderId       String         @map("order_id") @db.Uuid
+  date          DateTime       @db.Date
+  /// Number on the supplier's own delivery paper.
+  challanNumber String?        @map("challan_number")
+  status        DocumentStatus @default(DRAFT)
+  note          String?
+  /// The bill that covers this receipt.
+  billId        String?        @map("bill_id") @db.Uuid
+  createdBy     String         @map("created_by") @db.Uuid
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company Company            @relation(fields: [companyId], references: [id])
+  order   PurchaseOrder      @relation(fields: [companyId, orderId], references: [companyId, id], onDelete: Restrict)
+  bill    SupplierBill?      @relation(fields: [companyId, billId], references: [companyId, id], onDelete: Restrict)
+  lines   GoodsReceiptLine[]
+  returns PurchaseReturn[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@index([companyId, orderId])
+  @@index([companyId, billId])
+  @@map("goods_receipts")
+}
+
+/// Quantities are in the unit of the order. Only accepted goods become stock and are paid for.
+model GoodsReceiptLine {
+  id          String  @id @default(uuid(7)) @db.Uuid
+  companyId   String  @map("company_id") @db.Uuid
+  receiptId   String  @map("receipt_id") @db.Uuid
+  orderLineId String  @map("order_line_id") @db.Uuid
+  itemId      String  @map("item_id") @db.Uuid
+  accepted    Decimal @db.Decimal(18, 4)
+  damaged     Decimal @default(0) @db.Decimal(18, 4)
+  rejected    Decimal @default(0) @db.Decimal(18, 4)
+  /// What the accepted goods cost, landed cost included. Set when the receipt is posted.
+  value       Decimal @default(0) @db.Decimal(18, 2)
+
+  receipt     GoodsReceipt         @relation(fields: [companyId, receiptId], references: [companyId, id], onDelete: Cascade)
+  orderLine   PurchaseOrderLine    @relation(fields: [companyId, orderLineId], references: [companyId, id], onDelete: Restrict)
+  item        Item                 @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+  returnLines PurchaseReturnLine[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, receiptId, orderLineId])
+  @@index([companyId, orderLineId])
+  @@map("goods_receipt_lines")
+}
+
+model SupplierBill {
+  id            String         @id @default(uuid(7)) @db.Uuid
+  companyId     String         @map("company_id") @db.Uuid
+  number        String
+  supplierId    String         @map("supplier_id") @db.Uuid
+  /// Number on the supplier's invoice. Once per supplier (see the migration).
+  invoiceNumber String         @map("invoice_number")
+  date          DateTime       @db.Date
+  dueDate       DateTime       @map("due_date") @db.Date
+  netAmount     Decimal        @map("net_amount") @db.Decimal(18, 2)
+  taxAmount     Decimal        @default(0) @map("tax_amount") @db.Decimal(18, 2)
+  status        DocumentStatus @default(DRAFT)
+  note          String?
+  createdBy     String         @map("created_by") @db.Uuid
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company     Company              @relation(fields: [companyId], references: [id])
+  supplier    Supplier             @relation(fields: [companyId, supplierId], references: [companyId, id], onDelete: Restrict)
+  receipts    GoodsReceipt[]
+  allocations SupplierAllocation[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@index([companyId, supplierId])
+  @@map("supplier_bills")
+}
+
+enum PaymentMethod {
+  CASH
+  BANK
+  CHEQUE
+  MOBILE
+
+  @@map("payment_method")
+}
+
+model SupplierPayment {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  companyId  String         @map("company_id") @db.Uuid
+  number     String
+  supplierId String         @map("supplier_id") @db.Uuid
+  date       DateTime       @db.Date
+  amount     Decimal        @db.Decimal(18, 2)
+  method     PaymentMethod
+  accountId  String         @map("account_id") @db.Uuid
+  /// Cheque or transaction number.
+  reference  String?
+  status     DocumentStatus @default(DRAFT)
+  note       String?
+  createdBy  String         @map("created_by") @db.Uuid
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company     Company              @relation(fields: [companyId], references: [id])
+  supplier    Supplier             @relation(fields: [companyId, supplierId], references: [companyId, id], onDelete: Restrict)
+  account     Account              @relation(fields: [companyId, accountId], references: [companyId, id], onDelete: Restrict)
+  allocations SupplierAllocation[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@index([companyId, supplierId])
+  @@map("supplier_payments")
+}
+
+/// Which bill a payment pays. Without a bill it pays the opening balance. The rest is an advance.
+model SupplierAllocation {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  paymentId String   @map("payment_id") @db.Uuid
+  billId    String?  @map("bill_id") @db.Uuid
+  amount    Decimal  @db.Decimal(18, 2)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  payment SupplierPayment @relation(fields: [companyId, paymentId], references: [companyId, id], onDelete: Cascade)
+  bill    SupplierBill?   @relation(fields: [companyId, billId], references: [companyId, id], onDelete: Restrict)
+
+  @@index([companyId, paymentId])
+  @@index([companyId, billId])
+  @@map("supplier_allocations")
+}
+
+/// Goods that go back to the supplier after they were received.
+model PurchaseReturn {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  companyId String         @map("company_id") @db.Uuid
+  number    String
+  receiptId String         @map("receipt_id") @db.Uuid
+  /// The bill the receipt was on when the return was posted.
+  billId    String?        @map("bill_id") @db.Uuid
+  date      DateTime       @db.Date
+  reason    String
+  status    DocumentStatus @default(DRAFT)
+  /// What the supplier owes us back. Set when the return is posted.
+  netAmount Decimal        @default(0) @map("net_amount") @db.Decimal(18, 2)
+  taxAmount Decimal        @default(0) @map("tax_amount") @db.Decimal(18, 2)
+  createdBy String         @map("created_by") @db.Uuid
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company Company              @relation(fields: [companyId], references: [id])
+  receipt GoodsReceipt         @relation(fields: [companyId, receiptId], references: [companyId, id], onDelete: Restrict)
+  lines   PurchaseReturnLine[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@index([companyId, receiptId])
+  @@index([companyId, billId])
+  @@map("purchase_returns")
+}
+
+model PurchaseReturnLine {
+  id            String  @id @default(uuid(7)) @db.Uuid
+  companyId     String  @map("company_id") @db.Uuid
+  returnId      String  @map("return_id") @db.Uuid
+  receiptLineId String  @map("receipt_line_id") @db.Uuid
+  itemId        String  @map("item_id") @db.Uuid
+  /// In the unit of the order.
+  quantity      Decimal @db.Decimal(18, 4)
+
+  return      PurchaseReturn   @relation(fields: [companyId, returnId], references: [companyId, id], onDelete: Cascade)
+  receiptLine GoodsReceiptLine @relation(fields: [companyId, receiptLineId], references: [companyId, id], onDelete: Restrict)
+  item        Item             @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, returnId, receiptLineId])
+  @@index([companyId, receiptLineId])
+  @@map("purchase_return_lines")
+}
+
+enum AdjustmentType {
+  /// Stock from before the ERP, with its cost.
+  OPENING
+  /// What was found when counting.
+  COUNT
+  /// Lost, expired or broken stock.
+  WRITE_OFF
+
+  @@map("adjustment_type")
+}
+
+model StockAdjustment {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  companyId String         @map("company_id") @db.Uuid
+  number    String
+  type      AdjustmentType
+  date      DateTime       @db.Date
+  reason    String
+  status    DocumentStatus @default(DRAFT)
+  createdBy String         @map("created_by") @db.Uuid
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company Company               @relation(fields: [companyId], references: [id])
+  lines   StockAdjustmentLine[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@index([companyId, status])
+  @@map("stock_adjustments")
+}
+
+/// Quantities are in the stock unit of the item.
+model StockAdjustmentLine {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  companyId      String   @map("company_id") @db.Uuid
+  adjustmentId   String   @map("adjustment_id") @db.Uuid
+  itemId         String   @map("item_id") @db.Uuid
+  /// Opening stock, the counted quantity, or what is written off.
+  quantity       Decimal  @db.Decimal(18, 4)
+  /// For a count: what the system said at that moment. The difference is what gets posted.
+  systemQuantity Decimal? @map("system_quantity") @db.Decimal(18, 4)
+  /// Only for opening stock.
+  unitCost       Decimal? @map("unit_cost") @db.Decimal(18, 6)
+  /// What the change was worth. Set when it is posted, negative for a loss.
+  value          Decimal  @default(0) @db.Decimal(18, 2)
+
+  adjustment StockAdjustment @relation(fields: [companyId, adjustmentId], references: [companyId, id], onDelete: Cascade)
+  item       Item            @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, adjustmentId, itemId])
+  @@map("stock_adjustment_lines")
+}
+
+model Production {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  companyId       String         @map("company_id") @db.Uuid
+  number          String
+  date            DateTime       @db.Date
+  operator        String?
+  outputItemId    String         @map("output_item_id") @db.Uuid
+  /// In the stock unit of the output.
+  plannedQuantity Decimal        @default(0) @map("planned_quantity") @db.Decimal(18, 4)
+  goodQuantity    Decimal        @map("good_quantity") @db.Decimal(18, 4)
+  damagedQuantity Decimal        @default(0) @map("damaged_quantity") @db.Decimal(18, 4)
+  laborCost       Decimal        @default(0) @map("labor_cost") @db.Decimal(18, 2)
+  overheadCost    Decimal        @default(0) @map("overhead_cost") @db.Decimal(18, 2)
+  /// What the scrap can still be sold for. Makes the output cheaper.
+  scrapValue      Decimal        @default(0) @map("scrap_value") @db.Decimal(18, 2)
+  /// Loss beyond the usual. An expense, not a cost of the output.
+  abnormalLoss    Decimal        @default(0) @map("abnormal_loss") @db.Decimal(18, 2)
+  /// Cost of the good output. Set when it is posted.
+  totalCost       Decimal        @default(0) @map("total_cost") @db.Decimal(18, 2)
+  status          DocumentStatus @default(DRAFT)
+  note            String?
+  createdBy       String         @map("created_by") @db.Uuid
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company    Company          @relation(fields: [companyId], references: [id])
+  outputItem Item             @relation(fields: [companyId, outputItemId], references: [companyId, id], onDelete: Restrict)
+  lines      ProductionLine[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@index([companyId, status])
+  @@map("productions")
+}
+
+/// A raw material or packaging that was used.
+model ProductionLine {
+  id           String  @id @default(uuid(7)) @db.Uuid
+  companyId    String  @map("company_id") @db.Uuid
+  productionId String  @map("production_id") @db.Uuid
+  position     Int     @db.SmallInt
+  itemId       String  @map("item_id") @db.Uuid
+  unitId       String  @map("unit_id") @db.Uuid
+  factor       Decimal @db.Decimal(18, 6)
+  /// Everything that was used, waste included.
+  quantity     Decimal @db.Decimal(18, 4)
+  /// The part of it that was wasted.
+  wasted       Decimal @default(0) @db.Decimal(18, 4)
+  /// What it cost. Set when it is posted.
+  value        Decimal @default(0) @db.Decimal(18, 2)
+
+  production Production  @relation(fields: [companyId, productionId], references: [companyId, id], onDelete: Cascade)
+  item       Item        @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+  unit       MasterValue @relation(fields: [companyId, unitId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, productionId, itemId])
+  @@map("production_lines")
 }
 
 /// Append only. A database trigger rejects updates and deletes.

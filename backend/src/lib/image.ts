@@ -14,6 +14,16 @@ const imageTypes = [
   },
 ];
 
+/** Reads a picture or PDF of at most 3 MB into req.body. */
+export const attachmentBody = express.raw({ type: () => true, limit: "3mb" });
+
+export function readAttachment(body: unknown) {
+  if (Buffer.isBuffer(body) && starts(body, "%PDF-")) {
+    return { content: body, contentType: "application/pdf" };
+  }
+  return readImage(body);
+}
+
 /** Reads an uploaded picture of at most 1 MB into req.body. */
 export const imageBody = express.raw({ type: () => true, limit: "1mb" });
 

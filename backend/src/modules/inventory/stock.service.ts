@@ -1,0 +1,166 @@
+import { Prisma } from "../../generated/prisma/client.js";
+import type { ItemType } from "../../generated/prisma/enums.js";
+import { fromDate } from "../../lib/dates.js";
+import { costText, Decimal, moneyText, quantityText } from "../../lib/money.js";
+import { pageMeta, toSkipTake } from "../../lib/pagination.js";
+import { prisma } from "../../lib/prisma.js";
+import { averageCost } from "../../services/stock.service.js";
+import type { AuthContext } from "../auth/auth.repository.js";
+import { getProduct, visibleTypes } from "../products/products.service.js";
+import type { ListStockQuery, StockCardQuery } from "./inventory.schema.js";
+
+const seesCost = (auth: AuthContext) => auth.permissions.includes("cost.view");
+
+type StockRow = {
+  id: string;
+  sku: string;
+  name: string;
+  type: ItemType;
+  size: string | null;
+  shade: string | null;
+  unit: string;
+  minStock: string;
+  quantity: string;
+  reserved: string;
+  value: string;
+  total: number;
+};
+
+/** Text for LIKE, where % and _ in what the user typed mean themselves. */
+const contains = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+
+/** Stock of every active item. The filter for low stock needs the balances, so this is one query. */
+export async function listStock(
+  auth: AuthContext,
+  query: ListStockQuery,
+  page: { skip: number; take: number } = toSkipTake(query),
+) {
+  const { search, type, categoryId, low, sort, order } = query;
+  const types = visibleTypes(auth).filter((item) => !type || item === type);
+  const sorts = {
+    name: Prisma.sql`lower(name)`,
+    sku: Prisma.sql`lower(sku)`,
+    available: Prisma.sql`quantity - reserved`,
+  };
+  const rows = await prisma.$queryRaw<StockRow[]>`
+    SELECT id::text, sku, name, type::text, size, shade, unit, min_stock::text AS "minStock",
+           quantity::text, reserved::text, value::text, count(*) OVER ()::int AS total
+    FROM (
+      SELECT i.id, i.sku, i.name, i.type, z.name AS size, h.name AS shade, u.name AS unit,
+             i.min_stock, coalesce(sum(b.quantity), 0) AS quantity,
+             coalesce(sum(b.reserved), 0) AS reserved, coalesce(sum(b.value), 0) AS value
+      FROM erp.items i
+      JOIN erp.master_values u ON u.id = i.unit_id
+      LEFT JOIN erp.master_values z ON z.id = i.size_id
+      LEFT JOIN erp.master_values h ON h.id = i.shade_id
+      LEFT JOIN erp.stock_balances b ON b.company_id = i.company_id AND b.item_id = i.id
+      WHERE i.company_id = ${auth.companyId}::uuid
+        AND i.type::text = ANY(${types})
+        AND (i.is_active OR b.quantity > 0)
+        ${categoryId ? Prisma.sql`AND i.category_id = ${categoryId}::uuid` : Prisma.empty}
+        ${search ? Prisma.sql`AND (i.name ILIKE ${contains(search)} OR i.sku ILIKE ${contains(search)})` : Prisma.empty}
+      GROUP BY i.id, z.name, h.name, u.name
+    ) stock
+    ${low ? Prisma.sql`WHERE quantity - reserved < min_stock` : Prisma.empty}
+    ORDER BY ${sorts[sort]} ${order === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`}, id
+    LIMIT ${page.take} OFFSET ${page.skip}`;
+
+  const data = rows.map(({ total, quantity, reserved, value, minStock, ...row }) => {
+    const stock = {
+      quantity: new Decimal(quantity),
+      reserved: new Decimal(reserved),
+      available: new Decimal(quantity).minus(reserved),
+      value: new Decimal(value),
+    };
+    return {
+      ...row,
+      minStock: quantityText(minStock),
+      quantity: quantityText(stock.quantity),
+      reserved: quantityText(stock.reserved),
+      available: quantityText(stock.available),
+      isLow: stock.available.lt(minStock),
+      ...(seesCost(auth) && {
+        value: moneyText(stock.value),
+        averageCost: costText(averageCost(stock, 0)),
+      }),
+    };
+  });
+  return { data, meta: pageMeta(query, rows[0]?.total ?? 0) };
+}
+
+type CardRow = {
+  id: string;
+  date: Date;
+  kind: string;
+  sourceType: string;
+  sourceId: string;
+  sourceNumber: string | null;
+  isReversal: boolean;
+  quantity: string;
+  value: string;
+  balance: string;
+  balanceValue: string;
+  total: number;
+};
+
+/** Every movement of one item with the stock after it, and what there was before and after the period. */
+export async function getStockCard(auth: AuthContext, itemId: string, query: StockCardQuery) {
+  const product = await getProduct(auth, itemId);
+  const { companyId } = auth;
+  const { from, to } = query;
+  const { skip, take } = toSkipTake(query);
+  const inPeriod = Prisma.sql`
+    (${from ?? null}::date IS NULL OR date >= ${from ?? null}::date)
+    AND (${to ?? null}::date IS NULL OR date <= ${to ?? null}::date)`;
+
+  const rows = await prisma.$queryRaw<CardRow[]>`
+    SELECT id::text, date, kind, source_type AS "sourceType", source_id::text AS "sourceId",
+           source_number AS "sourceNumber", reversal_of_id IS NOT NULL AS "isReversal",
+           quantity::text, value::text, balance::text, balance_value::text AS "balanceValue",
+           count(*) OVER ()::int AS total
+    FROM (
+      SELECT *, sum(quantity) OVER w AS balance, sum(value) OVER w AS balance_value
+      FROM erp.stock_movements
+      WHERE company_id = ${companyId}::uuid AND item_id = ${itemId}::uuid
+      WINDOW w AS (ORDER BY date, created_at, id)
+    ) card
+    WHERE ${inPeriod}
+    ORDER BY date, created_at, id
+    LIMIT ${take} OFFSET ${skip}`;
+  const [sums] = await prisma.$queryRaw<
+    { opening: string; openingValue: string; stockIn: string; stockOut: string; closingValue: string }[]
+  >`
+    SELECT coalesce(sum(quantity) FILTER (WHERE date < ${from ?? null}::date), 0)::text AS opening,
+           coalesce(sum(value) FILTER (WHERE date < ${from ?? null}::date), 0)::text AS "openingValue",
+           coalesce(sum(quantity) FILTER (WHERE quantity > 0 AND ${inPeriod}), 0)::text AS "stockIn",
+           coalesce(-sum(quantity) FILTER (WHERE quantity < 0 AND ${inPeriod}), 0)::text AS "stockOut",
+           coalesce(sum(value) FILTER (WHERE ${to ?? null}::date IS NULL OR date <= ${to ?? null}::date), 0)::text
+             AS "closingValue"
+    FROM erp.stock_movements
+    WHERE company_id = ${companyId}::uuid AND item_id = ${itemId}::uuid`;
+
+  const withCost = seesCost(auth);
+  const { opening, openingValue, stockIn, stockOut, closingValue } = sums!;
+  const { id, sku, name, unit, minStock, stock } = product;
+  return {
+    data: {
+      item: { id, sku, name, unit, minStock, stock },
+      opening: quantityText(opening),
+      stockIn: quantityText(stockIn),
+      stockOut: quantityText(stockOut),
+      closing: quantityText(new Decimal(opening).plus(stockIn).minus(stockOut)),
+      ...(withCost && {
+        openingValue: moneyText(openingValue),
+        closingValue: moneyText(closingValue),
+      }),
+      movements: rows.map(({ total, date, quantity, value, balance, balanceValue, ...row }) => ({
+        ...row,
+        date: fromDate(date),
+        quantity: quantityText(quantity),
+        balance: quantityText(balance),
+        ...(withCost && { value: moneyText(value), balanceValue: moneyText(balanceValue) }),
+      })),
+    },
+    meta: pageMeta(query, rows[0]?.total ?? 0),
+  };
+}

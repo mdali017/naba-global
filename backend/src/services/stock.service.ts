@@ -1,21 +1,31 @@
 import { fromDate, toDate } from "../lib/dates.js";
-import { AppError } from "../lib/errors.js";
+import type { ErrorCode } from "../lib/errors.js";
 import { Decimal, type DecimalValue, moneyText, quantityText, roundMoney } from "../lib/money.js";
 import type { Db } from "../lib/prisma.js";
+import { itemError } from "./item-error.js";
 import { type Actor, assertOpen } from "./ledger.service.js";
 
 export type StockMove = {
   itemId: string;
   /** Such as "opening", "receipt" or "delivery". */
   kind: string;
-  /** Always more than zero. */
+  /** Always more than zero, in the stock unit of the item. */
   quantity: DecimalValue;
+  reversalOf?: string;
 } & (
   | { direction: "in"; /** What this quantity cost in total. */ value: DecimalValue }
-  | { direction: "out" }
+  /** Found when counting: worth the average, or this unit cost when there was no stock. */
+  | { direction: "in"; averageOr: DecimalValue }
+  | {
+      direction: "out";
+      /** What it cost when it came in, for goods that go back. Left out, it is the average. */
+      originalValue?: DecimalValue;
+      /** Refuse when the original value cannot be taken out exactly. */
+      exact?: boolean;
+    }
 );
 
-type Source = { date: string; sourceType: string; sourceId: string };
+type Source = { date: string; sourceType: string; sourceId: string; sourceNumber?: string };
 
 type Balance = { quantity: Decimal; value: Decimal; reserved: Decimal; lastMovement: string | null };
 
@@ -59,15 +69,34 @@ function costOf(balance: Balance, quantity: Decimal) {
   return roundMoney(balance.value.times(quantity).dividedBy(balance.quantity));
 }
 
+/** Nothing when the original value has to be taken out exactly and is not there any more. */
+function valueOf(balance: Balance, quantity: Decimal, move: StockMove) {
+  if (move.direction === "in") {
+    if ("value" in move) return roundMoney(move.value);
+    return balance.quantity.isZero()
+      ? roundMoney(quantity.times(move.averageOr))
+      : roundMoney(balance.value.times(quantity).dividedBy(balance.quantity));
+  }
+  if (move.originalValue === undefined) return costOf(balance, quantity);
+
+  const wanted = roundMoney(move.originalValue);
+  const possible = quantity.equals(balance.quantity)
+    ? balance.value
+    : Decimal.min(wanted, balance.value);
+  return move.exact && !possible.equals(wanted) ? undefined : possible;
+}
+
 /**
  * The only place where stock changes. Call it in the transaction that saves the document and its
  * journal. Returns what each move was worth, in the order given.
  */
 export async function moveStock(db: Db, actor: Actor, source: Source, moves: StockMove[]) {
   const { companyId, userId } = actor;
-  const { date, sourceType, sourceId } = source;
+  const { date, sourceType, sourceId, sourceNumber } = source;
   await assertOpen(db, companyId, date);
   const locationId = await defaultLocation(db, companyId);
+  const fail = (move: StockMove, code: ErrorCode, message: string, details?: Record<string, string>) =>
+    itemError(db, companyId, move.itemId, code, message, details);
 
   const values = new Map<StockMove, Decimal>();
   // Always in the same order, so two documents with the same items cannot block each other.
@@ -77,20 +106,19 @@ export async function moveStock(db: Db, actor: Actor, source: Source, moves: Sto
 
     const balance = await lockBalance(db, companyId, move.itemId, locationId);
     if (balance.lastMovement && date < balance.lastMovement) {
-      throw new AppError(409, "BACKDATED", "This item already has a later movement", {
-        itemId: move.itemId,
+      throw await fail(move, "BACKDATED", "This item already has a later movement", {
         lastMovement: balance.lastMovement,
       });
     }
     const available = balance.quantity.minus(balance.reserved);
     if (move.direction === "out" && quantity.gt(available)) {
-      throw new AppError(409, "INSUFFICIENT_STOCK", "Not enough stock", {
-        itemId: move.itemId,
+      throw await fail(move, "INSUFFICIENT_STOCK", "Not enough stock", {
         available: quantityText(available),
       });
     }
 
-    const value = move.direction === "in" ? roundMoney(move.value) : costOf(balance, quantity);
+    const value = valueOf(balance, quantity, move);
+    if (!value) throw await fail(move, "DEPENDS_ON_LATER", "Later movements used this stock");
     const sign = move.direction === "in" ? 1 : -1;
     await db.stockMovement.create({
       data: {
@@ -103,6 +131,8 @@ export async function moveStock(db: Db, actor: Actor, source: Source, moves: Sto
         value: moneyText(value.times(sign)),
         sourceType,
         sourceId,
+        sourceNumber,
+        reversalOfId: move.reversalOf,
         createdBy: userId,
       },
     });
@@ -118,6 +148,30 @@ export async function moveStock(db: Db, actor: Actor, source: Source, moves: Sto
   }
   return moves.map((move) => values.get(move)!);
 }
+
+/**
+ * Undoes all movements of a document at the value they had. Refused when the goods or their value
+ * are not there any more, because something later was based on them.
+ */
+export async function reverseStock(db: Db, actor: Actor, source: Source) {
+  const { companyId } = actor;
+  const { sourceType, sourceId } = source;
+  const movements = await db.stockMovement.findMany({
+    where: { companyId, sourceType, sourceId, reversalOfId: null, reversedBy: null },
+    select: { id: true, itemId: true, kind: true, quantity: true, value: true },
+  });
+  const moves = movements.map(({ id, itemId, kind, quantity, value }): StockMove => {
+    const move = { itemId, kind, quantity: quantity.abs(), reversalOf: id };
+    return quantity.isNegative()
+      ? { ...move, direction: "in", value: value.abs() }
+      : { ...move, direction: "out", originalValue: value, exact: true };
+  });
+  await moveStock(db, actor, source, moves);
+}
+
+/** Average cost per stock unit now, or the item's usual cost when there is no stock. */
+export const averageCost = (stock: ItemStock | undefined, usual: DecimalValue) =>
+  stock && stock.quantity.gt(0) ? stock.value.dividedBy(stock.quantity) : new Decimal(usual);
 
 export type ItemStock = { quantity: Decimal; reserved: Decimal; available: Decimal; value: Decimal };
 

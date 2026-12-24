@@ -3,7 +3,13 @@ import { proof } from "./proof";
 import { type Role, sessionFile } from "./users";
 
 const widths = [320, 375, 768, 1024, 1440];
-const pages: { path: string; as?: Role }[] = [
+type TestPage = {
+  path: string;
+  as?: Role;
+  /** Opens the first document of this list in the API, at `path` plus its id. */
+  firstOf?: string;
+};
+const pages: TestPage[] = [
   { path: "/login" },
   { path: "/set-password" },
   ...[
@@ -15,6 +21,7 @@ const pages: { path: string; as?: Role }[] = [
     "/settings",
     "/settings/numbering",
     "/settings/lists",
+    "/settings/money-accounts",
     "/settings/modules",
     "/settings/support",
     "/audit-log",
@@ -26,7 +33,24 @@ const pages: { path: string; as?: Role }[] = [
     "/suppliers/new",
     "/employees",
     "/employees/new",
+    "/purchase-orders",
+    "/purchase-orders/new",
+    "/goods-receipts",
+    "/goods-receipts/new",
+    "/goods-receipts/returns",
+    "/supplier-bills",
+    "/supplier-bills/new",
+    "/supplier-payments",
+    "/supplier-payments/new",
+    "/inventory",
+    "/inventory/adjustments",
+    "/inventory/adjustments/new",
+    "/production",
+    "/production/new",
   ].map((path) => ({ path, as: "admin" as const })),
+  ...["/purchase-orders", "/goods-receipts", "/inventory", "/inventory/adjustments"].map(
+    (path) => ({ path: `${path}/`, firstOf: path, as: "admin" as const }),
+  ),
   ...["/platform", "/platform/companies/new", "/platform/plans", "/platform/activity"].map(
     (path) => ({ path, as: "platform" as const }),
   ),
@@ -71,7 +95,7 @@ const findSmallTargets = (page: Page) =>
       .map((item) => item.outerHTML.slice(0, 120)),
   );
 
-for (const { path, as } of pages) {
+for (const { path, as, firstOf } of pages) {
   test.describe(path, () => {
     test.use({ storageState: as && sessionFile(as) });
 
@@ -84,7 +108,9 @@ for (const { path, as } of pages) {
         page.on("pageerror", (error) => errors.push(error.message));
 
         await page.context().addCookies([{ name: "naba_theme", value: theme, url: baseURL! }]);
-        await open(page, path, widths[0]!, locale);
+        const list = firstOf && (await page.request.get(`/api/v1${firstOf}?order=asc`));
+        const id = list ? (await list.json()).data[0].id : "";
+        await open(page, path + id, widths[0]!, locale);
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

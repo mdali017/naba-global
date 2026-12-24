@@ -12,6 +12,7 @@ import {
   exportProducts,
   getImage,
   getProduct,
+  listOptions,
   listPrices,
   listProducts,
   updateProduct,
@@ -29,6 +30,7 @@ const query = validateQuery(listProductsSchema);
 productsRoutes.use(authenticate);
 productsRoutes.get("/", view, query, listProducts);
 productsRoutes.get("/export", requirePermission("products.export"), query, exportProducts);
+productsRoutes.get("/options", view, listOptions);
 addImportRoutes(productsRoutes, productImport);
 productsRoutes.post("/", change, validateBody(productSchema), createProduct);
 productsRoutes.get("/:id", view, validateId, getProduct);

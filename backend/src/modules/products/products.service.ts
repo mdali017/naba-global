@@ -15,7 +15,7 @@ import { itemTypes, type ListProductsQuery, type ProductInput } from "./products
 const maySeeCost = (auth: AuthContext) => auth.permissions.includes("cost.view");
 
 /** Whoever neither buys nor produces sees only what can be sold. */
-const visibleTypes = (auth: AuthContext) =>
+export const visibleTypes = (auth: AuthContext) =>
   auth.permissions.some((item) => item === "production.view" || item === "purchaseOrders.view")
     ? itemTypes
     : itemTypes.filter((type) => type === "FINISHED_GOOD" || type === "TRADING_GOOD");
@@ -57,6 +57,30 @@ export async function exportProducts(auth: AuthContext, query: ListProductsQuery
   const { rows } = await repository.findItems(auth.companyId, query, visibleTypes(auth), page);
   const stock = await itemStock(prisma, auth.companyId, rows.map((row) => row.id));
   return rows.map((row) => present(auth, row, stock));
+}
+
+/** Every active item with its units, for the forms that pick items. */
+export async function listOptions(auth: AuthContext) {
+  const rows = await prisma.item.findMany({
+    where: { companyId: auth.companyId, isActive: true, type: { in: visibleTypes(auth) } },
+    select: {
+      id: true,
+      sku: true,
+      name: true,
+      type: true,
+      defaultCost: true,
+      size: { select: { name: true } },
+      unit: { select: { id: true, name: true } },
+      units: { select: { unit: { select: { id: true, name: true } } } },
+    },
+    orderBy: [{ name: "asc" }, { sku: "asc" }],
+  });
+  return rows.map(({ defaultCost, size, unit, units, ...row }) => ({
+    ...row,
+    size: size?.name ?? null,
+    units: [unit, ...units.map((entry) => entry.unit)],
+    ...(maySeeCost(auth) && { defaultCost: costText(defaultCost) }),
+  }));
 }
 
 async function getVisible(auth: AuthContext, id: string) {

@@ -3,6 +3,8 @@ export class ApiError extends Error {
   constructor(
     readonly code: string,
     readonly status: number,
+    /** Such as which item is short, and how much there is. */
+    readonly details: Record<string, unknown> = {},
   ) {
     super(code);
     this.name = "ApiError";
@@ -29,7 +31,8 @@ async function send(path: string, { method = "GET", body }: Options) {
 
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    throw new ApiError(payload?.error?.code ?? "INTERNAL_ERROR", response.status);
+    const { code = "INTERNAL_ERROR", details } = payload?.error ?? {};
+    throw new ApiError(code, response.status, details ?? {});
   }
   return response;
 }

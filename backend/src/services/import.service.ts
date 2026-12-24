@@ -29,6 +29,8 @@ export type ImportDefinition<Input> = {
   toInput: (values: Record<string, string>, masterIds: Record<string, string | null>) => unknown;
   schema: ZodType<Input>;
   findExisting: (db: Db, companyId: string, keys: string[]) => Promise<string[]>;
+  /** Keys that have to exist but do not, such as an unknown SKU. */
+  findUnknown?: (db: Db, companyId: string, keys: string[]) => Promise<string[]>;
   create: (db: Db, auth: AuthContext, inputs: Input[]) => Promise<void>;
 };
 
@@ -57,6 +59,8 @@ async function checkRows<Input>(
   const keys = rows.map((row) => row.values[keyColumn]!).filter(Boolean);
   const existing = new Set((await definition.findExisting(db, companyId, keys)).map(lower));
 
+  const unknown = new Set((await definition.findUnknown?.(db, companyId, keys))?.map(lower));
+
   const kinds = [...new Set(Object.values(masters))].filter((kind) => kind !== undefined);
   const known = await db.masterValue.findMany({
     where: { companyId, kind: { in: kinds } },
@@ -79,6 +83,7 @@ async function checkRows<Input>(
     }
     if (key && seen.has(lower(key))) errors.push({ column: keyColumn, problem: "repeated" });
     seen.add(lower(key));
+    if (unknown.has(lower(key))) errors.push({ column: keyColumn, problem: "unknown" });
 
     for (const [column, kind] of Object.entries(masters)) {
       const name = values[column];

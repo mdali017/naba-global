@@ -2,13 +2,16 @@ import { defineConfig } from "@playwright/test";
 
 const port = 3100;
 const apiPort = 4100;
-const baseURL = `http://localhost:${port}`;
+export const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
   workers: 4,
   reporter: "list",
+  // Some tests follow a document through twenty pages, and the test database works on one thing at
+  // a time. Every single check still has to be right within the usual 5 seconds.
+  timeout: 60_000,
   use: {
     baseURL,
     // Uses the installed Chrome, so no browser download is needed.

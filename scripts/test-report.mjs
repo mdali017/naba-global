@@ -2,6 +2,7 @@
  * Runs every check of both apps and saves the results and screenshots for a test report:
  *
  *   node scripts/test-report.mjs phase-1
+ *   node scripts/test-report.mjs phase-2 purchase inventory   (only these parts get screenshots)
  *
  * Writes test-reports/<phase>/all-tests.md and test-reports/<phase>/screenshots/. Not in git.
  */
@@ -10,7 +11,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
-const phase = process.argv[2];
+const [phase, ...parts] = process.argv.slice(2);
 if (!/^[\w-]+$/.test(phase ?? "")) throw new Error("Usage: node scripts/test-report.mjs phase-1");
 
 const root = resolve(import.meta.dirname, "..");
@@ -52,6 +53,7 @@ await Promise.all([
 await run("Frontend: build and browser tests", "frontend", "npx playwright test --workers=6 --reporter=list,json", {
   PLAYWRIGHT_JSON_OUTPUT_NAME: join(results, "browser.json"),
   PROOF_DIR: join(folder, "screenshots"),
+  ...(parts.length > 0 && { PROOF_ONLY: parts.join(",") }),
 });
 
 const read = (file) => {

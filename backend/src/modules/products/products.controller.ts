@@ -27,6 +27,10 @@ export const exportProducts: RequestHandler = async (req, res) => {
   });
 };
 
+export const listOptions: RequestHandler = async (req, res) => {
+  res.json({ data: await productsService.listOptions(currentAuth(req)) });
+};
+
 export const getProduct: ById = async (req, res) => {
   res.json({ data: await productsService.getProduct(currentAuth(req), req.params.id) });
 };

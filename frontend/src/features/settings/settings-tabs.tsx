@@ -13,6 +13,7 @@ export function SettingsTabs() {
         { label: t("companyTab"), href: "/settings" },
         { label: t("numberingTab"), href: "/settings/numbering" },
         { label: t("listsTab"), href: "/settings/lists" },
+        { label: t("moneyTab"), href: "/settings/money-accounts" },
         { label: t("modulesTab"), href: "/settings/modules" },
         ...(mayChange ? [{ label: t("supportTab"), href: "/settings/support" }] : []),
       ]}

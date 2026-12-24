@@ -4,6 +4,7 @@ import { currentAuth } from "../../middlewares/authenticate.js";
 import { requestMeta } from "../../services/audit.service.js";
 import { exportList } from "../../services/export.service.js";
 import type { OpeningInput } from "../../services/ledger.service.js";
+import { findSupplierOptions } from "./suppliers.repository.js";
 import type { ListSuppliersQuery, NewSupplierInput, SupplierInput } from "./suppliers.schema.js";
 import * as suppliersService from "./suppliers.service.js";
 import { supplierColumns } from "./suppliers.sheet.js";
@@ -27,6 +28,11 @@ export const exportSuppliers: RequestHandler = async (req, res) => {
     columns: supplierColumns,
     rows: data,
   });
+};
+
+/** Every active supplier, for the forms that pick one. */
+export const listOptions: RequestHandler = async (req, res) => {
+  res.json({ data: await findSupplierOptions(currentAuth(req).companyId) });
 };
 
 export const getSupplier: ById = async (req, res) => {

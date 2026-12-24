@@ -13,6 +13,8 @@ type Action = { isPending: boolean; error: Error | null };
 type RecordFormProps = {
   listHref: string;
   editable: boolean;
+  /** False while something the form needs is still loading, so nothing half is saved. */
+  ready?: boolean;
   save: Action;
   onSave: (form: FormData) => void;
   /** Leave out for a new record. */
@@ -22,7 +24,7 @@ type RecordFormProps = {
 
 /** A page with one record: its fields, and save, cancel and delete at the end. */
 export function RecordForm(props: RecordFormProps) {
-  const { listHref, editable, save, onSave, remove, children } = props;
+  const { listHref, editable, ready = true, save, onSave, remove, children } = props;
   const t = useTranslations("Common");
   const errorText = useApiErrorText();
   const router = useRouter();
@@ -53,7 +55,7 @@ export function RecordForm(props: RecordFormProps) {
               {t(editable ? "cancel" : "back")}
             </ButtonLink>
             {editable && (
-              <Button type="submit" disabled={save.isPending}>
+              <Button type="submit" disabled={save.isPending || !ready}>
                 {t(save.isPending ? "saving" : "save")}
               </Button>
             )}

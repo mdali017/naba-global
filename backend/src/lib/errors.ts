@@ -33,6 +33,16 @@ export type ErrorCode =
   | "ALREADY_REVERSED"
   | "INSUFFICIENT_STOCK"
   | "BACKDATED"
+  | "WRONG_STATUS"
+  | "EXCEEDS_ORDER"
+  | "EXCEEDS_RECEIVED"
+  | "EXCEEDS_DUE"
+  | "DEPENDS_ON_LATER"
+  | "HAS_BILL"
+  | "HAS_PAYMENTS"
+  | "INVOICE_TAKEN"
+  | "OPENING_EXISTS"
+  | "COST_BELOW_ZERO"
   | "INTERNAL_ERROR";
 
 export class AppError extends Error {

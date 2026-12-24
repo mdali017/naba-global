@@ -1,17 +1,11 @@
 import type { ImportDefinition } from "../../services/import.service.js";
 import type { SheetColumn } from "../../services/spreadsheet.service.js";
+import { typeNames } from "./item-names.js";
 import { findSkus } from "./products.repository.js";
 import { itemTypes, type ProductInput, productSchema } from "./products.schema.js";
 import { type exportProducts, insertProducts } from "./products.service.js";
 
 type Row = Awaited<ReturnType<typeof exportProducts>>[number];
-
-export const typeNames = {
-  RAW_MATERIAL: { en: "Raw material", bn: "কাঁচামাল" },
-  PACKAGING: { en: "Packaging", bn: "প্যাকেজিং" },
-  FINISHED_GOOD: { en: "Finished good", bn: "তৈরি পণ্য" },
-  TRADING_GOOD: { en: "Trading good", bn: "ট্রেডিং পণ্য" },
-};
 
 const headers = {
   sku: { en: "SKU", bn: "এসকেইউ" },
