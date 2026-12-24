@@ -18,6 +18,8 @@
     "test:server": "tsx src/testing/e2e-server.ts"
   },
   "dependencies": {
+    "@fontsource/noto-sans-bengali": "^5.3.1",
+    "@fontsource/poppins": "^5.3.1",
     "@node-rs/argon2": "^2.2.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
@@ -28,6 +30,7 @@
     "helmet": "^9.0.0",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
+    "playwright-core": "^1.66.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -40,6 +40,22 @@
   --font-sans: var(--font-poppins), var(--font-noto-sans-bengali), sans-serif;
 }
 
+/*
+ * A data table shows columns when its own box has room for them, also with large amounts. The more
+ * columns, the more room: DataTable names its box "few", "some" or "many".
+ */
+@custom-variant as-columns {
+  @container few (width >= 36rem) {
+    @slot;
+  }
+  @container some (width >= 42rem) {
+    @slot;
+  }
+  @container many (width >= 56rem) {
+    @slot;
+  }
+}
+
 @layer base {
   body {
     background: var(--background);

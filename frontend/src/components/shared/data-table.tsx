@@ -19,6 +19,10 @@ type DataTableProps<Row> = {
   emptyText?: string;
 };
 
+/** Names the box that decides whether there is room. See "as-columns" in globals.css. */
+const boxFor = (columns: number) =>
+  columns > 6 ? "@container/many" : columns > 4 ? "@container/some" : "@container/few";
+
 /**
  * A table where there is room, stacked label and value rows where there is not.
  * It reacts to its own width, so it also works inside narrow cards on a desktop.
@@ -28,11 +32,11 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, emptyText }: Da
   if (rows.length === 0) return <p className="py-8 text-center text-muted">{emptyText}</p>;
 
   return (
-    <div className="@container">
-      <table role="table" className="block w-full text-sm @xl:table">
+    <div className={boxFor(columns.length)}>
+      <table role="table" className="block w-full text-sm as-columns:table">
         <caption className="sr-only">{caption}</caption>
-        <thead role="rowgroup" className="sr-only @xl:not-sr-only @xl:table-header-group">
-          <tr role="row" className="@xl:border-b @xl:border-border">
+        <thead role="rowgroup" className="sr-only as-columns:not-sr-only as-columns:table-header-group">
+          <tr role="row" className="as-columns:border-b as-columns:border-border">
             {columns.map((column) => (
               <th
                 key={column.key}
@@ -48,31 +52,31 @@ export function DataTable<Row>({ caption, columns, rows, rowKey, emptyText }: Da
             ))}
           </tr>
         </thead>
-        <tbody role="rowgroup" className="block divide-y divide-border @xl:table-row-group">
+        <tbody role="rowgroup" className="block divide-y divide-border as-columns:table-row-group">
           {rows.map((row) => (
             <tr
               key={rowKey(row)}
               role="row"
-              className="block py-3 first:pt-0 last:pb-0 @xl:table-row"
+              className="block py-3 first:pt-0 last:pb-0 as-columns:table-row"
             >
               {columns.map((column, index) => (
                 <td
                   key={column.key}
                   role="cell"
                   className={clsx(
-                    "flex items-baseline justify-between gap-4 py-1 @xl:table-cell @xl:align-baseline @xl:px-3 @xl:py-3 @xl:first:pl-0 @xl:last:pr-0",
+                    "flex items-baseline justify-between gap-4 py-1 as-columns:table-cell as-columns:align-baseline as-columns:px-3 as-columns:py-3 as-columns:first:pl-0 as-columns:last:pr-0",
                     index === 0 && "font-medium",
-                    column.align === "end" && "numeric @xl:text-right",
+                    column.align === "end" && "numeric as-columns:text-right",
                   )}
                 >
-                  <span aria-hidden className="shrink-0 font-sans font-normal text-muted @xl:hidden">
+                  <span aria-hidden className="shrink-0 font-sans font-normal text-muted as-columns:hidden">
                     {column.header}
                   </span>
                   <span
                     className={clsx(
                       "min-w-0 text-right wrap-anywhere",
-                      column.align !== "end" && "@xl:text-left",
-                      (column.nowrap || column.align === "end") && "@xl:whitespace-nowrap",
+                      column.align !== "end" && "as-columns:text-left",
+                      (column.nowrap || column.align === "end") && "as-columns:whitespace-nowrap",
                     )}
                   >
                     {column.cell(row)}

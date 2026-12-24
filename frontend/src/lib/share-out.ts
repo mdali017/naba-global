@@ -1,4 +1,4 @@
-import { Decimal } from "@/lib/math";
+import { Decimal } from "./math";
 
 /**
  * Shares an amount out over what is open, in the order given, until nothing is left. The same

@@ -7,6 +7,7 @@ import { LineRows, withKeys } from "@/components/shared/line-rows";
 import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
 import { RecordForm } from "@/components/shared/record-form";
+import { Totals } from "@/components/shared/totals";
 import { AmountField } from "@/components/ui/amount-field";
 import { Card } from "@/components/ui/card";
 import { SelectField } from "@/components/ui/select-field";
@@ -236,24 +237,5 @@ function OrderForm({ order, backHref, save, onSave }: OrderFormProps) {
         </div>
       </Card>
     </RecordForm>
-  );
-}
-
-type TotalsProps = { rows: [string, string][]; total: [string, string] };
-
-export function Totals({ rows, total }: TotalsProps) {
-  return (
-    <dl className="space-y-2 text-sm">
-      {rows.map(([label, value]) => (
-        <div key={label} className="flex justify-between gap-4">
-          <dt className="text-muted">{label}</dt>
-          <dd className="numeric">{value}</dd>
-        </div>
-      ))}
-      <div className="flex justify-between gap-4 border-t border-border pt-2 text-base font-semibold">
-        <dt>{total[0]}</dt>
-        <dd className="numeric">{total[1]}</dd>
-      </div>
-    </dl>
   );
 }

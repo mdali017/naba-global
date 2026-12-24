@@ -24,6 +24,7 @@ const { addSampleRecords } = await import("./sample-records.js");
 await addSampleRecords(company.id, admin.id);
 
 const { createApp } = await import("../app.js");
+const { keepAliveTimeout } = await import("../config/env.js");
 const { prisma } = await import("../lib/prisma.js");
 const server = createApp().listen(Number(process.env.PORT), () => {
   process.stdout.write(
@@ -31,6 +32,8 @@ const server = createApp().listen(Number(process.env.PORT), () => {
       `@example.test with "${testPassword}".\n`,
   );
 });
+
+server.keepAliveTimeout = keepAliveTimeout;
 
 async function stop() {
   server.close();

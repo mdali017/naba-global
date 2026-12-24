@@ -18,6 +18,9 @@ export type DocumentAction = {
   text: string;
   variant?: ComponentProps<typeof Button>["variant"];
   needsReason?: boolean;
+  /** Anything else that has to be filled in, and how to send it. */
+  fields?: ReactNode;
+  toBody?: (form: FormData) => object;
 };
 
 type DocumentActionsProps = {
@@ -40,9 +43,12 @@ export function DocumentActions({ actions, act }: DocumentActionsProps) {
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!open) return;
-    const reason = textOf(new FormData(event.currentTarget), "reason");
+    const form = new FormData(event.currentTarget);
     act.mutate(
-      { path: open.path, body: open.needsReason ? { reason } : {} },
+      {
+        path: open.path,
+        body: { ...(open.needsReason && { reason: textOf(form, "reason") }), ...open.toBody?.(form) },
+      },
       { onSuccess: () => setOpen(undefined) },
     );
   }
@@ -68,6 +74,7 @@ export function DocumentActions({ actions, act }: DocumentActionsProps) {
         <Modal title={open.label} onClose={() => setOpen(undefined)}>
           <form onSubmit={submit} className="space-y-4">
             <p className="text-sm">{open.text}</p>
+            {open.fields}
             {open.needsReason && (
               <TextField
                 label={documentT("reason")}

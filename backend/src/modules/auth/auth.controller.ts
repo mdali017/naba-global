@@ -46,6 +46,7 @@ const memberView = (auth: AuthContext) => ({
   company: { id: auth.companyId, name: auth.companyName, logoId: auth.logoId },
   role: { name: auth.roleName, key: auth.roleKey },
   permissions: auth.permissions,
+  assignedOnly: auth.assignedOnly,
   access: auth.access,
   paidUntil: auth.paidUntil,
   isSupport: auth.isSupport,

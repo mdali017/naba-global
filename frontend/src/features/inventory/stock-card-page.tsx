@@ -23,6 +23,8 @@ const sources: Record<string, { path: string; permission: string }> = {
   purchaseReturn: { path: "/goods-receipts/returns", permission: "goodsReceipts.view" },
   stockAdjustment: { path: "/inventory/adjustments", permission: "inventory.view" },
   production: { path: "/production", permission: "production.view" },
+  challan: { path: "/deliveries", permission: "deliveries.view" },
+  creditNote: { path: "/returns", permission: "returns.view" },
 };
 
 export function StockCardPage({ id }: { id: string }) {

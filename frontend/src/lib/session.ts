@@ -10,6 +10,8 @@ export type Session = {
   company: { id: string; name: string; logoId: string | null };
   role: { name: string; key: string | null };
   permissions: string[];
+  /** Sees only their own dealers, with the orders and payments of those. */
+  assignedOnly: boolean;
   /** After the last paid day: some days of grace, then the records can only be read. */
   access: "full" | "grace" | "readOnly";
   paidUntil: string | null;

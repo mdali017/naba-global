@@ -22,6 +22,8 @@ export type StockMove = {
       originalValue?: DecimalValue;
       /** Refuse when the original value cannot be taken out exactly. */
       exact?: boolean;
+      /** These goods were reserved for the order that is delivered now. */
+      reserved?: boolean;
     }
 );
 
@@ -110,7 +112,9 @@ export async function moveStock(db: Db, actor: Actor, source: Source, moves: Sto
         lastMovement: balance.lastMovement,
       });
     }
-    const available = balance.quantity.minus(balance.reserved);
+    const released = move.direction === "out" && move.reserved ? quantity : new Decimal(0);
+    const reserved = balance.reserved.minus(released);
+    const available = balance.quantity.minus(reserved);
     if (move.direction === "out" && quantity.gt(available)) {
       throw await fail(move, "INSUFFICIENT_STOCK", "Not enough stock", {
         available: quantityText(available),
@@ -141,6 +145,7 @@ export async function moveStock(db: Db, actor: Actor, source: Source, moves: Sto
       data: {
         quantity: quantityText(balance.quantity.plus(quantity.times(sign))),
         value: moneyText(balance.value.plus(value.times(sign))),
+        reserved: quantityText(reserved),
         lastMovement: toDate(date),
       },
     });
@@ -167,6 +172,35 @@ export async function reverseStock(db: Db, actor: Actor, source: Source) {
       : { ...move, direction: "out", originalValue: value, exact: true };
   });
   await moveStock(db, actor, source, moves);
+}
+
+/**
+ * Keeps stock for an order, or with "release" gives it free again. Reserved goods can only leave
+ * through a delivery of that order.
+ */
+export async function reserveStock(
+  db: Db,
+  { companyId }: Actor,
+  lines: { itemId: string; quantity: DecimalValue }[],
+  change: "reserve" | "release",
+) {
+  const locationId = await defaultLocation(db, companyId);
+  for (const { itemId, quantity } of [...lines].sort((a, b) => a.itemId.localeCompare(b.itemId))) {
+    if (new Decimal(quantity).isZero()) continue;
+    const balance = await lockBalance(db, companyId, itemId, locationId);
+    const available = balance.quantity.minus(balance.reserved);
+    if (change === "reserve" && available.lt(quantity)) {
+      throw await itemError(db, companyId, itemId, "INSUFFICIENT_STOCK", "Not enough stock", {
+        available: quantityText(available),
+      });
+    }
+    const reserved =
+      change === "reserve" ? balance.reserved.plus(quantity) : balance.reserved.minus(quantity);
+    await db.stockBalance.update({
+      where: { companyId_itemId_locationId: { companyId, itemId, locationId } },
+      data: { reserved: quantityText(reserved) },
+    });
+  }
 }
 
 /** Average cost per stock unit now, or the item's usual cost when there is no stock. */

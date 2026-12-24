@@ -5,7 +5,7 @@ import { currentAuth } from "../../middlewares/authenticate.js";
 import { requestMeta } from "../../services/audit.service.js";
 import { exportList } from "../../services/export.service.js";
 import type { OpeningInput } from "../../services/ledger.service.js";
-import { findExecutives } from "./dealers.repository.js";
+import { findDealerOptions, findExecutives } from "./dealers.repository.js";
 import type { DealerInput, ListDealersQuery, NewDealerInput } from "./dealers.schema.js";
 import * as dealersService from "./dealers.service.js";
 import { dealerColumns } from "./dealers.sheet.js";
@@ -53,6 +53,10 @@ export const createDealer: RequestHandler<Record<string, string>, unknown, NewDe
 export const updateDealer: ById<DealerInput> = async (req, res) => {
   await dealersService.updateDealer(currentAuth(req), req.params.id, req.body, requestMeta(req));
   res.status(204).end();
+};
+
+export const listOptions: RequestHandler = async (req, res) => {
+  res.json({ data: await findDealerOptions(currentAuth(req)) });
 };
 
 export const deleteDealer: ById = async (req, res) => {

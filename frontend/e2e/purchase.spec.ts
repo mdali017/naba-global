@@ -103,7 +103,7 @@ test.describe("company admin", () => {
     await page.getByLabel("Accepted").fill("11");
     await page.getByRole("button", { name: "Save" }).click();
     const alert = page.getByRole("alert").filter({ hasText: "than was ordered" });
-    await expect(alert).toContainText("Still to come: 10.");
+    await expect(alert).toContainText("Left: 10.");
     await proof(page, "purchase/10-more-than-ordered");
     await page.getByLabel("Accepted").fill("4");
     await page.getByRole("button", { name: "Save" }).click();

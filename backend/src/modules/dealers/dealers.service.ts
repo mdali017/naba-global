@@ -190,6 +190,15 @@ export async function changeOpening(
     await repository.lockDealer(tx, auth.companyId, id);
     const dealer = await repository.findDealer(tx, auth, id);
     if (!dealer) throw notFound();
+    const used = await tx.dealerAllocation.count({
+      where: {
+        companyId: auth.companyId,
+        dealerId: id,
+        voidedAt: null,
+        OR: [{ source: "OPENING" }, { target: "OPENING" }],
+      },
+    });
+    if (used > 0) throw new AppError(409, "HAS_ALLOCATIONS", "This balance is already settled in part");
     await setOpening(tx, auth, meta, { type: "dealer", id, name: dealer.name }, input);
   });
 }

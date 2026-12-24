@@ -99,7 +99,15 @@ export async function findDealer(db: Db, auth: AuthContext, id: string) {
   return row && toDealer(row);
 }
 
-/** Changes of one dealer wait for each other. Orders will use it for the credit check as well. */
+/** Active dealers for the forms that pick one, with the terms a new order starts with. */
+export const findDealerOptions = (auth: AuthContext) =>
+  prisma.dealer.findMany({
+    where: { AND: [dealerScope(auth), { isActive: true }] },
+    select: { id: true, code: true, name: true, creditMode: true, creditDays: true },
+    orderBy: [{ name: "asc" }, { code: "asc" }],
+  });
+
+/** Changes of one dealer wait for each other, and so does everything that changes what they owe. */
 export async function lockDealer(db: Db, companyId: string, id: string) {
   await db.$queryRaw`
     SELECT id FROM erp.dealers

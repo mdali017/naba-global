@@ -169,6 +169,10 @@ export async function changeOpening(
     await repository.lockSupplier(tx, companyId, id);
     const supplier = await repository.findSupplier(tx, companyId, id);
     if (!supplier) throw notFound();
+    const used = await tx.supplierAllocation.count({
+      where: { companyId, billId: null, payment: { supplierId: id, status: "POSTED" } },
+    });
+    if (used > 0) throw new AppError(409, "HAS_ALLOCATIONS", "This balance is already settled in part");
     await setOpening(tx, auth, meta, { type: "supplier", id, name: supplier.name }, input);
   });
 }

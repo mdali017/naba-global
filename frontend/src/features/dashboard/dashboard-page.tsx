@@ -21,10 +21,10 @@ import {
 } from "./sample-data";
 
 const quickActions = [
-  { label: "newOrder", href: "/orders", permission: "orders.create" },
-  { label: "receivePayment", href: "/payments", permission: "payments.create" },
+  { label: "newOrder", href: "/orders/new", permission: "orders.create" },
+  { label: "receivePayment", href: "/payments/new", permission: "payments.create" },
   { label: "addExpense", href: "/accounts", permission: "accounts.create" },
-  { label: "addProduction", href: "/production", permission: "production.create" },
+  { label: "addProduction", href: "/production/new", permission: "production.create" },
 ] as const;
 
 const stats = [
@@ -35,10 +35,10 @@ const stats = [
 ] as const;
 
 const alertLinks = [
-  { key: "lowStock", href: "/inventory", permission: "inventory.view" },
-  { key: "overduePayments", href: "/payments", permission: "payments.view" },
-  { key: "pendingOrders", href: "/orders", permission: "orders.view" },
-  { key: "pendingCheques", href: "/payments", permission: "payments.view" },
+  { key: "lowStock", href: "/inventory?low=true", permission: "inventory.view" },
+  { key: "overduePayments", href: "/payments/dues?state=overdue", permission: "payments.view" },
+  { key: "pendingOrders", href: "/orders?status=PENDING", permission: "orders.view" },
+  { key: "pendingCheques", href: "/payments?status=PENDING_CLEARANCE", permission: "payments.view" },
 ] as const;
 
 /** Renders on the server, so figures the user may not see never reach the browser. */

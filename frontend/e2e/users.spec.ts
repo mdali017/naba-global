@@ -165,7 +165,7 @@ test.describe("company admin", () => {
     await page.getByLabel("Role name").fill(roleName);
 
     const orders = page.getByRole("group", { name: "Orders", exact: true });
-    await orders.getByLabel("Approve").check();
+    await orders.getByLabel("Approve", { exact: true }).check();
     await expect(orders.getByLabel("View")).toBeChecked();
     await proof(page, "roles/02-new-role");
     await page.getByRole("button", { name: "Save" }).click();
@@ -178,7 +178,7 @@ test.describe("company admin", () => {
     await page.goto("/users/roles");
     const remove = async () => {
       await page.getByRole("link", { name: `Permissions of ${roleName}` }).click();
-      await expect(orders.getByLabel("Approve")).toBeChecked();
+      await expect(orders.getByLabel("Approve", { exact: true })).toBeChecked();
       await page.getByRole("button", { name: "Delete role" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Delete role" }).click();
     };

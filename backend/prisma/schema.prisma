@@ -45,30 +45,43 @@ model Company {
   createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  plan             Plan?              @relation(fields: [planId], references: [id], onDelete: Restrict)
-  supportGrants    SupportGrant[]
-  profile          CompanyProfile?
-  roles            Role[]
-  memberships      Membership[]
-  auditLogs        AuditLog[]
-  files            StoredFile[]
-  masterValues     MasterValue[]
-  sequences        DocumentSequence[]
-  items            Item[]
-  dealers          Dealer[]
-  suppliers        Supplier[]
-  employees        Employee[]
-  accounts         Account[]
-  journals         JournalEntry[]
-  locations        Location[]
-  purchaseOrders   PurchaseOrder[]
-  goodsReceipts    GoodsReceipt[]
-  supplierBills    SupplierBill[]
-  supplierPayments SupplierPayment[]
-  purchaseReturns  PurchaseReturn[]
-  stockAdjustments StockAdjustment[]
-  productions      Production[]
-  attachments      Attachment[]
+  plan              Plan?              @relation(fields: [planId], references: [id], onDelete: Restrict)
+  supportGrants     SupportGrant[]
+  profile           CompanyProfile?
+  roles             Role[]
+  memberships       Membership[]
+  auditLogs         AuditLog[]
+  files             StoredFile[]
+  masterValues      MasterValue[]
+  sequences         DocumentSequence[]
+  items             Item[]
+  dealers           Dealer[]
+  suppliers         Supplier[]
+  employees         Employee[]
+  accounts          Account[]
+  journals          JournalEntry[]
+  locations         Location[]
+  purchaseOrders    PurchaseOrder[]
+  goodsReceipts     GoodsReceipt[]
+  supplierBills     SupplierBill[]
+  supplierPayments  SupplierPayment[]
+  purchaseReturns   PurchaseReturn[]
+  stockAdjustments  StockAdjustment[]
+  productions       Production[]
+  attachments       Attachment[]
+  salesSettings     SalesSettings?
+  taxRates          TaxRate[]
+  discountRules     DiscountRule[]
+  commissionRules   CommissionRule[]
+  salesOrders       SalesOrder[]
+  deliveries        Delivery[]
+  invoices          Invoice[]
+  salesReturns      SalesReturn[]
+  dealerPayments    DealerPayment[]
+  dealerRefunds     DealerRefund[]
+  dealerAllocations DealerAllocation[]
+  commissions       Commission[]
+  followUps         FollowUp[]
 
   @@map("companies")
 }
@@ -157,6 +170,8 @@ model MasterValue {
   orderLines           PurchaseOrderLine[]
   productionLines      ProductionLine[]
   members              MembershipTerritory[]
+  salesOrderLines      SalesOrderLine[]
+  discountRules        DiscountRule[]
 
   @@unique([companyId, id])
   @@map("master_values")
@@ -241,6 +256,9 @@ model Membership {
   territories  MembershipTerritory[]
   dealers      Dealer[]
   employee     Employee?
+  salesOrders  SalesOrder[]
+  collections  DealerPayment[]
+  followUps    FollowUp[]
 
   @@unique([companyId, userId])
   @@index([userId])
@@ -352,24 +370,29 @@ model Item {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company         Company               @relation(fields: [companyId], references: [id])
-  category        MasterValue?          @relation("category", fields: [companyId, categoryId], references: [companyId, id], onDelete: Restrict)
-  brand           MasterValue?          @relation("brand", fields: [companyId, brandId], references: [companyId, id], onDelete: Restrict)
-  size            MasterValue?          @relation("size", fields: [companyId, sizeId], references: [companyId, id], onDelete: Restrict)
-  shade           MasterValue?          @relation("shade", fields: [companyId, shadeId], references: [companyId, id], onDelete: Restrict)
-  unit            MasterValue           @relation("unit", fields: [companyId, unitId], references: [companyId, id], onDelete: Restrict)
-  image           StoredFile?           @relation(fields: [companyId, imageId], references: [companyId, id], onDelete: Restrict)
-  units           ItemUnit[]
-  listPrices      ItemListPrice[]
-  prices          ItemPrice[]
-  movements       StockMovement[]
-  balances        StockBalance[]
-  orderLines      PurchaseOrderLine[]
-  receiptLines    GoodsReceiptLine[]
-  returnLines     PurchaseReturnLine[]
-  adjustmentLines StockAdjustmentLine[]
-  productions     Production[]
-  productionLines ProductionLine[]
+  company          Company               @relation(fields: [companyId], references: [id])
+  category         MasterValue?          @relation("category", fields: [companyId, categoryId], references: [companyId, id], onDelete: Restrict)
+  brand            MasterValue?          @relation("brand", fields: [companyId, brandId], references: [companyId, id], onDelete: Restrict)
+  size             MasterValue?          @relation("size", fields: [companyId, sizeId], references: [companyId, id], onDelete: Restrict)
+  shade            MasterValue?          @relation("shade", fields: [companyId, shadeId], references: [companyId, id], onDelete: Restrict)
+  unit             MasterValue           @relation("unit", fields: [companyId, unitId], references: [companyId, id], onDelete: Restrict)
+  image            StoredFile?           @relation(fields: [companyId, imageId], references: [companyId, id], onDelete: Restrict)
+  units            ItemUnit[]
+  listPrices       ItemListPrice[]
+  prices           ItemPrice[]
+  movements        StockMovement[]
+  balances         StockBalance[]
+  orderLines       PurchaseOrderLine[]
+  receiptLines     GoodsReceiptLine[]
+  returnLines      PurchaseReturnLine[]
+  adjustmentLines  StockAdjustmentLine[]
+  productions      Production[]
+  productionLines  ProductionLine[]
+  salesOrderLines  SalesOrderLine[]
+  deliveryLines    DeliveryLine[]
+  invoiceLines     InvoiceLine[]
+  salesReturnLines SalesReturnLine[]
+  discountRules    DiscountRule[]
 
   @@unique([companyId, id])
   @@unique([companyId, imageId])
@@ -465,11 +488,21 @@ model Dealer {
   createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  company        Company       @relation(fields: [companyId], references: [id])
-  territory      MasterValue?  @relation("territory", fields: [companyId, territoryId], references: [companyId, id], onDelete: Restrict)
-  priceList      MasterValue?  @relation("priceList", fields: [companyId, priceListId], references: [companyId, id], onDelete: Restrict)
-  salesExecutive Membership?   @relation(fields: [companyId, salesExecutiveId], references: [companyId, userId], onDelete: Restrict)
-  journalLines   JournalLine[]
+  company         Company            @relation(fields: [companyId], references: [id])
+  territory       MasterValue?       @relation("territory", fields: [companyId, territoryId], references: [companyId, id], onDelete: Restrict)
+  priceList       MasterValue?       @relation("priceList", fields: [companyId, priceListId], references: [companyId, id], onDelete: Restrict)
+  salesExecutive  Membership?        @relation(fields: [companyId, salesExecutiveId], references: [companyId, userId], onDelete: Restrict)
+  journalLines    JournalLine[]
+  orders          SalesOrder[]
+  invoices        Invoice[]
+  salesReturns    SalesReturn[]
+  payments        DealerPayment[]
+  refunds         DealerRefund[]
+  allocations     DealerAllocation[]
+  commissions     Commission[]
+  commissionRules CommissionRule[]
+  discountRules   DiscountRule[]
+  followUps       FollowUp[]
 
   @@unique([companyId, id])
   @@index([companyId, salesExecutiveId])
@@ -568,6 +601,9 @@ model Account {
   company          Company           @relation(fields: [companyId], references: [id])
   lines            JournalLine[]
   supplierPayments SupplierPayment[]
+  dealerPayments   DealerPayment[]
+  dealerRefunds    DealerRefund[]
+  commissions      Commission[]
 
   @@unique([companyId, id])
   @@unique([companyId, code])
@@ -1086,6 +1122,579 @@ model ProductionLine {
 
   @@unique([companyId, productionId, itemId])
   @@map("production_lines")
+}
+
+/// How a company sells. Everything the owner has to decide first is off until it is switched on.
+model SalesSettings {
+  companyId         String   @id @map("company_id") @db.Uuid
+  vatEnabled        Boolean  @default(false) @map("vat_enabled")
+  /// Prices on the price list include VAT.
+  pricesIncludeVat  Boolean  @default(false) @map("prices_include_vat")
+  discountEnabled   Boolean  @default(false) @map("discount_enabled")
+  /// Percent that can be given by hand without someone who may approve more.
+  maxDiscount       Decimal  @default(0) @map("max_discount") @db.Decimal(5, 2)
+  commissionEnabled Boolean  @default(false) @map("commission_enabled")
+  /// Dealers with an overdue invoice need an override for a new order.
+  blockOverdue      Boolean  @default(true) @map("block_overdue")
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@map("sales_settings")
+}
+
+/// A VAT rate from a day on. Items refer to it by code, so a new rate needs only a new row.
+model TaxRate {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  code          String
+  name          String
+  hsCode        String?  @map("hs_code")
+  /// Percent.
+  rate          Decimal  @db.Decimal(5, 2)
+  effectiveFrom DateTime @map("effective_from") @db.Date
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, code, effectiveFrom])
+  @@map("tax_rates")
+}
+
+enum DiscountTarget {
+  LINE
+  ORDER
+
+  @@map("discount_target")
+}
+
+enum ValueKind {
+  PERCENT
+  AMOUNT
+
+  @@map("value_kind")
+}
+
+/// A discount that is given by itself. Empty conditions fit everything.
+model DiscountRule {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  companyId  String         @map("company_id") @db.Uuid
+  name       String
+  target     DiscountTarget
+  kind       ValueKind
+  /// Percent, or an amount per stock unit for a line and per order for an order.
+  value      Decimal        @db.Decimal(18, 2)
+  itemId     String?        @map("item_id") @db.Uuid
+  categoryId String?        @map("category_id") @db.Uuid
+  dealerId   String?        @map("dealer_id") @db.Uuid
+  /// The line or order has to be worth at least this much.
+  minAmount  Decimal        @default(0) @map("min_amount") @db.Decimal(18, 2)
+  /// Never more than this for one line or order.
+  maxAmount  Decimal?       @map("max_amount") @db.Decimal(18, 2)
+  startsOn   DateTime       @map("starts_on") @db.Date
+  endsOn     DateTime?      @map("ends_on") @db.Date
+  /// Lower numbers first.
+  priority   Int            @default(100) @db.SmallInt
+  /// Can be given together with other rules that say the same.
+  stackable  Boolean        @default(false)
+  isActive   Boolean        @default(true) @map("is_active")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company  Company      @relation(fields: [companyId], references: [id])
+  item     Item?        @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+  category MasterValue? @relation(fields: [companyId, categoryId], references: [companyId, id], onDelete: Restrict)
+  dealer   Dealer?      @relation(fields: [companyId, dealerId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, id])
+  @@map("discount_rules")
+}
+
+enum SalesOrderStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  PARTLY_DELIVERED
+  DELIVERED
+  /// The rest will not be delivered any more.
+  CLOSED
+  CANCELLED
+
+  @@map("sales_order_status")
+}
+
+/// Prices, discounts and VAT are worked out when it is saved and do not change after approval.
+model SalesOrder {
+  id               String           @id @default(uuid(7)) @db.Uuid
+  companyId        String           @map("company_id") @db.Uuid
+  number           String
+  dealerId         String           @map("dealer_id") @db.Uuid
+  salesExecutiveId String?          @map("sales_executive_id") @db.Uuid
+  date             DateTime         @db.Date
+  deliveryDate     DateTime?        @map("delivery_date") @db.Date
+  deliveryAddress  String?          @map("delivery_address")
+  /// Days until an invoice of this order is due.
+  paymentDays      Int              @map("payment_days")
+  note             String?
+  status           SalesOrderStatus @default(DRAFT)
+  pricesIncludeVat Boolean          @default(false) @map("prices_include_vat")
+  /// Given by hand on the whole order, on top of the rules.
+  orderDiscount    Decimal          @default(0) @map("order_discount") @db.Decimal(18, 2)
+  transportCharge  Decimal          @default(0) @map("transport_charge") @db.Decimal(18, 2)
+  /// More discount by hand than usual, so it needs someone who may approve that.
+  overDiscounted   Boolean          @default(false) @map("over_discounted")
+  grossAmount      Decimal          @map("gross_amount") @db.Decimal(18, 2)
+  discountAmount   Decimal          @map("discount_amount") @db.Decimal(18, 2)
+  netAmount        Decimal          @map("net_amount") @db.Decimal(18, 2)
+  taxAmount        Decimal          @map("tax_amount") @db.Decimal(18, 2)
+  total            Decimal          @db.Decimal(18, 2)
+  createdBy        String           @map("created_by") @db.Uuid
+  approvedBy       String?          @map("approved_by") @db.Uuid
+  /// Why it was approved against the credit rules.
+  overrideReason   String?          @map("override_reason")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company        Company          @relation(fields: [companyId], references: [id])
+  dealer         Dealer           @relation(fields: [companyId, dealerId], references: [companyId, id], onDelete: Restrict)
+  salesExecutive Membership?      @relation(fields: [companyId, salesExecutiveId], references: [companyId, userId], onDelete: Restrict)
+  lines          SalesOrderLine[]
+  deliveries     Delivery[]
+  invoices       Invoice[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@index([companyId, dealerId, status])
+  @@map("sales_orders")
+}
+
+model SalesOrderLine {
+  id             String  @id @default(uuid(7)) @db.Uuid
+  companyId      String  @map("company_id") @db.Uuid
+  orderId        String  @map("order_id") @db.Uuid
+  position       Int     @db.SmallInt
+  itemId         String  @map("item_id") @db.Uuid
+  unitId         String  @map("unit_id") @db.Uuid
+  factor         Decimal @db.Decimal(18, 6)
+  quantity       Decimal @db.Decimal(18, 4)
+  /// What the price list said. Another unit price was allowed by someone who may.
+  listPrice      Decimal @map("list_price") @db.Decimal(18, 2)
+  unitPrice      Decimal @map("unit_price") @db.Decimal(18, 2)
+  manualDiscount Decimal @default(0) @map("manual_discount") @db.Decimal(18, 2)
+  grossAmount    Decimal @map("gross_amount") @db.Decimal(18, 2)
+  /// By hand, by rules, and the share of discounts on the whole order.
+  discountAmount Decimal @map("discount_amount") @db.Decimal(18, 2)
+  netAmount      Decimal @map("net_amount") @db.Decimal(18, 2)
+  taxCode        String? @map("tax_code")
+  taxRate        Decimal @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  taxAmount      Decimal @map("tax_amount") @db.Decimal(18, 2)
+
+  order         SalesOrder     @relation(fields: [companyId, orderId], references: [companyId, id], onDelete: Cascade)
+  item          Item           @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+  unit          MasterValue    @relation(fields: [companyId, unitId], references: [companyId, id], onDelete: Restrict)
+  deliveryLines DeliveryLine[]
+
+  @@unique([companyId, id])
+  @@index([companyId, orderId])
+  @@map("sales_order_lines")
+}
+
+/// A delivery challan. Posting it takes the goods out and makes the invoice.
+model Delivery {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  companyId String         @map("company_id") @db.Uuid
+  number    String
+  orderId   String         @map("order_id") @db.Uuid
+  date      DateTime       @db.Date
+  driver    String?
+  vehicle   String?
+  contact   String?
+  note      String?
+  status    DocumentStatus @default(DRAFT)
+  createdBy String         @map("created_by") @db.Uuid
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company Company        @relation(fields: [companyId], references: [id])
+  order   SalesOrder     @relation(fields: [companyId, orderId], references: [companyId, id], onDelete: Restrict)
+  lines   DeliveryLine[]
+  invoice Invoice?
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@index([companyId, orderId])
+  @@map("deliveries")
+}
+
+model DeliveryLine {
+  id          String  @id @default(uuid(7)) @db.Uuid
+  companyId   String  @map("company_id") @db.Uuid
+  deliveryId  String  @map("delivery_id") @db.Uuid
+  orderLineId String  @map("order_line_id") @db.Uuid
+  itemId      String  @map("item_id") @db.Uuid
+  /// In the unit of the order.
+  quantity    Decimal @db.Decimal(18, 4)
+
+  delivery  Delivery       @relation(fields: [companyId, deliveryId], references: [companyId, id], onDelete: Cascade)
+  orderLine SalesOrderLine @relation(fields: [companyId, orderLineId], references: [companyId, id], onDelete: Restrict)
+  item      Item           @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, deliveryId, orderLineId])
+  @@index([companyId, orderLineId])
+  @@map("delivery_lines")
+}
+
+/// Append only. Holds the dealer, items and amounts as they were, so an old invoice stays the same.
+model Invoice {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  companyId        String   @map("company_id") @db.Uuid
+  number           String
+  deliveryId       String   @map("delivery_id") @db.Uuid
+  orderId          String   @map("order_id") @db.Uuid
+  dealerId         String   @map("dealer_id") @db.Uuid
+  salesExecutiveId String?  @map("sales_executive_id") @db.Uuid
+  date             DateTime @db.Date
+  dueDate          DateTime @map("due_date") @db.Date
+  dealerName       String   @map("dealer_name")
+  dealerAddress    String?  @map("dealer_address")
+  dealerBin        String?  @map("dealer_bin")
+  deliveryAddress  String?  @map("delivery_address")
+  pricesIncludeVat Boolean  @map("prices_include_vat")
+  grossAmount      Decimal  @map("gross_amount") @db.Decimal(18, 2)
+  discountAmount   Decimal  @map("discount_amount") @db.Decimal(18, 2)
+  netAmount        Decimal  @map("net_amount") @db.Decimal(18, 2)
+  taxAmount        Decimal  @map("tax_amount") @db.Decimal(18, 2)
+  transportCharge  Decimal  @map("transport_charge") @db.Decimal(18, 2)
+  total            Decimal  @db.Decimal(18, 2)
+  costAmount       Decimal  @map("cost_amount") @db.Decimal(18, 2)
+  createdBy        String   @map("created_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company  Company       @relation(fields: [companyId], references: [id])
+  delivery Delivery      @relation(fields: [companyId, deliveryId], references: [companyId, id], onDelete: Restrict)
+  order    SalesOrder    @relation(fields: [companyId, orderId], references: [companyId, id], onDelete: Restrict)
+  dealer   Dealer        @relation(fields: [companyId, dealerId], references: [companyId, id], onDelete: Restrict)
+  lines    InvoiceLine[]
+  returns  SalesReturn[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@unique([companyId, deliveryId])
+  @@index([companyId, dealerId, date])
+  @@index([companyId, orderId])
+  @@map("invoices")
+}
+
+model InvoiceLine {
+  id             String  @id @default(uuid(7)) @db.Uuid
+  companyId      String  @map("company_id") @db.Uuid
+  invoiceId      String  @map("invoice_id") @db.Uuid
+  position       Int     @db.SmallInt
+  itemId         String  @map("item_id") @db.Uuid
+  sku            String
+  name           String
+  unitName       String  @map("unit_name")
+  factor         Decimal @db.Decimal(18, 6)
+  quantity       Decimal @db.Decimal(18, 4)
+  unitPrice      Decimal @map("unit_price") @db.Decimal(18, 2)
+  grossAmount    Decimal @map("gross_amount") @db.Decimal(18, 2)
+  discountAmount Decimal @map("discount_amount") @db.Decimal(18, 2)
+  netAmount      Decimal @map("net_amount") @db.Decimal(18, 2)
+  taxCode        String? @map("tax_code")
+  taxRate        Decimal @map("tax_rate") @db.Decimal(5, 2)
+  taxAmount      Decimal @map("tax_amount") @db.Decimal(18, 2)
+  costAmount     Decimal @map("cost_amount") @db.Decimal(18, 2)
+
+  invoice     Invoice           @relation(fields: [companyId, invoiceId], references: [companyId, id], onDelete: Restrict)
+  item        Item              @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+  returnLines SalesReturnLine[]
+
+  @@unique([companyId, id])
+  @@index([companyId, invoiceId])
+  @@index([companyId, itemId])
+  @@map("invoice_lines")
+}
+
+/// Goods that come back. Posting it makes it a credit note for the dealer.
+model SalesReturn {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  companyId  String         @map("company_id") @db.Uuid
+  number     String
+  invoiceId  String         @map("invoice_id") @db.Uuid
+  dealerId   String         @map("dealer_id") @db.Uuid
+  date       DateTime       @db.Date
+  reason     String
+  status     DocumentStatus @default(DRAFT)
+  /// Set when it is posted.
+  netAmount  Decimal        @default(0) @map("net_amount") @db.Decimal(18, 2)
+  taxAmount  Decimal        @default(0) @map("tax_amount") @db.Decimal(18, 2)
+  total      Decimal        @default(0) @db.Decimal(18, 2)
+  costAmount Decimal        @default(0) @map("cost_amount") @db.Decimal(18, 2)
+  createdBy  String         @map("created_by") @db.Uuid
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company Company           @relation(fields: [companyId], references: [id])
+  invoice Invoice           @relation(fields: [companyId, invoiceId], references: [companyId, id], onDelete: Restrict)
+  dealer  Dealer            @relation(fields: [companyId, dealerId], references: [companyId, id], onDelete: Restrict)
+  lines   SalesReturnLine[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@index([companyId, invoiceId])
+  @@index([companyId, dealerId, date])
+  @@map("sales_returns")
+}
+
+model SalesReturnLine {
+  id            String  @id @default(uuid(7)) @db.Uuid
+  companyId     String  @map("company_id") @db.Uuid
+  returnId      String  @map("return_id") @db.Uuid
+  invoiceLineId String  @map("invoice_line_id") @db.Uuid
+  itemId        String  @map("item_id") @db.Uuid
+  /// Can be sold again, so it goes back into stock.
+  good          Decimal @db.Decimal(18, 4)
+  /// Cannot be sold any more. Its cost becomes a loss.
+  damaged       Decimal @default(0) @db.Decimal(18, 4)
+
+  return      SalesReturn @relation(fields: [companyId, returnId], references: [companyId, id], onDelete: Cascade)
+  invoiceLine InvoiceLine @relation(fields: [companyId, invoiceLineId], references: [companyId, id], onDelete: Restrict)
+  item        Item        @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, returnId, invoiceLineId])
+  @@index([companyId, invoiceLineId])
+  @@map("sales_return_lines")
+}
+
+enum CollectionStatus {
+  /// Entered, not checked by accounts yet.
+  CLAIMED
+  /// A cheque that the bank has not paid yet. Does not lower what the dealer owes.
+  PENDING_CLEARANCE
+  POSTED
+  BOUNCED
+  REVERSED
+  REJECTED
+
+  @@map("collection_status")
+}
+
+/// Money received from a dealer.
+model DealerPayment {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  companyId   String           @map("company_id") @db.Uuid
+  number      String
+  dealerId    String           @map("dealer_id") @db.Uuid
+  date        DateTime         @db.Date
+  amount      Decimal          @db.Decimal(18, 2)
+  method      PaymentMethod
+  accountId   String           @map("account_id") @db.Uuid
+  /// Cheque or transaction number.
+  reference   String?
+  chequeDate  DateTime?        @map("cheque_date") @db.Date
+  bankName    String?          @map("bank_name")
+  collectorId String?          @map("collector_id") @db.Uuid
+  note        String?
+  status      CollectionStatus @default(CLAIMED)
+  /// The day it counts from: the payment date, or for a cheque the day the bank paid it.
+  postedOn    DateTime?        @map("posted_on") @db.Date
+  createdBy   String           @map("created_by") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company   Company     @relation(fields: [companyId], references: [id])
+  dealer    Dealer      @relation(fields: [companyId, dealerId], references: [companyId, id], onDelete: Restrict)
+  account   Account     @relation(fields: [companyId, accountId], references: [companyId, id], onDelete: Restrict)
+  collector Membership? @relation(fields: [companyId, collectorId], references: [companyId, userId], onDelete: Restrict)
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@index([companyId, dealerId])
+  @@index([companyId, status])
+  @@map("dealer_payments")
+}
+
+/// Money given back to a dealer from what we hold for them.
+model DealerRefund {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  companyId String         @map("company_id") @db.Uuid
+  number    String
+  dealerId  String         @map("dealer_id") @db.Uuid
+  date      DateTime       @db.Date
+  amount    Decimal        @db.Decimal(18, 2)
+  method    PaymentMethod
+  accountId String         @map("account_id") @db.Uuid
+  reference String?
+  reason    String
+  status    DocumentStatus @default(DRAFT)
+  createdBy String         @map("created_by") @db.Uuid
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id])
+  dealer  Dealer  @relation(fields: [companyId, dealerId], references: [companyId, id], onDelete: Restrict)
+  account Account @relation(fields: [companyId, accountId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@map("dealer_refunds")
+}
+
+/// Where a dealer's credit comes from.
+enum CreditSource {
+  OPENING
+  PAYMENT
+  CREDIT_NOTE
+  COMMISSION
+
+  @@map("credit_source")
+}
+
+/// What a credit is used for.
+enum CreditTarget {
+  OPENING
+  INVOICE
+  REFUND
+  /// A commission that has to be given back after goods were returned.
+  COMMISSION
+
+  @@map("credit_target")
+}
+
+/// Which credit settles which debt. An opening balance has the dealer's own id.
+model DealerAllocation {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  companyId String       @map("company_id") @db.Uuid
+  dealerId  String       @map("dealer_id") @db.Uuid
+  source    CreditSource
+  sourceId  String       @map("source_id") @db.Uuid
+  target    CreditTarget
+  targetId  String       @map("target_id") @db.Uuid
+  amount    Decimal      @db.Decimal(18, 2)
+  date      DateTime     @db.Date
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Set when the payment or refund behind it was reversed.
+  voidedAt  DateTime?    @map("voided_at") @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id])
+  dealer  Dealer  @relation(fields: [companyId, dealerId], references: [companyId, id], onDelete: Restrict)
+
+  @@index([companyId, dealerId])
+  @@index([companyId, target, targetId])
+  @@index([companyId, source, sourceId])
+  @@map("dealer_allocations")
+}
+
+enum CommissionPeriod {
+  INVOICE
+  MONTH
+  YEAR
+
+  @@map("commission_period")
+}
+
+enum CommissionBasis {
+  NET_SALES
+  /// Only what was paid.
+  COLLECTED
+
+  @@map("commission_basis")
+}
+
+model CommissionRule {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  companyId String           @map("company_id") @db.Uuid
+  name      String
+  /// Empty for every dealer.
+  dealerId  String?          @map("dealer_id") @db.Uuid
+  period    CommissionPeriod
+  basis     CommissionBasis
+  kind      ValueKind
+  value     Decimal          @db.Decimal(18, 2)
+  /// The sales have to reach this much.
+  minAmount Decimal          @default(0) @map("min_amount") @db.Decimal(18, 2)
+  startsOn  DateTime         @map("starts_on") @db.Date
+  endsOn    DateTime?        @map("ends_on") @db.Date
+  isActive  Boolean          @default(true) @map("is_active")
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company     Company      @relation(fields: [companyId], references: [id])
+  dealer      Dealer?      @relation(fields: [companyId, dealerId], references: [companyId, id], onDelete: Restrict)
+  commissions Commission[]
+
+  @@unique([companyId, id])
+  @@map("commission_rules")
+}
+
+enum CommissionStatus {
+  ACCRUED
+  REVIEWED
+  APPROVED
+  /// Taken off what the dealer owes.
+  CREDITED
+  PAID
+  REVERSED
+
+  @@map("commission_status")
+}
+
+/// Negative after a return, when the commission on those goods was already worked out.
+model Commission {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  companyId   String           @map("company_id") @db.Uuid
+  number      String
+  ruleId      String           @map("rule_id") @db.Uuid
+  dealerId    String           @map("dealer_id") @db.Uuid
+  /// What it is for: "invoice:<id>" or "period:<first day>".
+  sourceKey   String           @map("source_key")
+  /// Later rounds correct the earlier ones after a return or a payment.
+  round       Int              @default(1) @db.SmallInt
+  /// Number of the invoice. Empty for a month or year.
+  sourceLabel String?          @map("source_label")
+  periodFrom  DateTime         @map("period_from") @db.Date
+  periodTo    DateTime         @map("period_to") @db.Date
+  basisAmount Decimal          @map("basis_amount") @db.Decimal(18, 2)
+  amount      Decimal          @db.Decimal(18, 2)
+  status      CommissionStatus @default(ACCRUED)
+  /// Where it was paid from.
+  accountId   String?          @map("account_id") @db.Uuid
+  /// The day it was credited or paid.
+  settledOn   DateTime?        @map("settled_on") @db.Date
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company Company        @relation(fields: [companyId], references: [id])
+  rule    CommissionRule @relation(fields: [companyId, ruleId], references: [companyId, id], onDelete: Restrict)
+  dealer  Dealer         @relation(fields: [companyId, dealerId], references: [companyId, id], onDelete: Restrict)
+  account Account?       @relation(fields: [companyId, accountId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([companyId, id])
+  @@unique([companyId, number])
+  @@unique([companyId, ruleId, dealerId, sourceKey, round])
+  @@index([companyId, dealerId])
+  @@map("commissions")
+}
+
+/// A note about chasing a payment, and when to try again.
+model FollowUp {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  companyId  String    @map("company_id") @db.Uuid
+  dealerId   String    @map("dealer_id") @db.Uuid
+  note       String
+  nextDate   DateTime? @map("next_date") @db.Date
+  assignedTo String?   @map("assigned_to") @db.Uuid
+  createdBy  String    @map("created_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  doneAt     DateTime? @map("done_at") @db.Timestamptz(3)
+
+  company  Company     @relation(fields: [companyId], references: [id])
+  dealer   Dealer      @relation(fields: [companyId, dealerId], references: [companyId, id], onDelete: Restrict)
+  assignee Membership? @relation(fields: [companyId, assignedTo], references: [companyId, userId], onDelete: Restrict)
+
+  @@index([companyId, dealerId])
+  @@index([companyId, nextDate])
+  @@map("follow_ups")
 }
 
 /// Append only. A database trigger rejects updates and deletes.

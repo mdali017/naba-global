@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { newDealer, newItem, sold } from "./helpers";
 import { proof } from "./proof";
 import { type Role, sessionFile } from "./users";
 
@@ -8,6 +9,8 @@ type TestPage = {
   as?: Role;
   /** Opens the first document of this list in the API, at `path` plus its id. */
   firstOf?: string;
+  /** What comes after the id. */
+  after?: string;
 };
 const pages: TestPage[] = [
   { path: "/login" },
@@ -47,10 +50,38 @@ const pages: TestPage[] = [
     "/inventory/adjustments/new",
     "/production",
     "/production/new",
+    "/orders/new",
+    "/deliveries",
+    "/deliveries/new",
+    "/invoices",
+    "/returns",
+    "/payments",
+    "/payments/new",
+    "/payments/dues",
+    "/payments/dues?view=ages",
+    "/payments/refunds",
+    "/payments/refunds/new",
+    "/pricing-rules",
+    "/pricing-rules/discounts",
+    "/pricing-rules/commission-rules",
+    "/pricing-rules/commissions",
   ].map((path) => ({ path, as: "admin" as const })),
-  ...["/purchase-orders", "/goods-receipts", "/inventory", "/inventory/adjustments"].map(
-    (path) => ({ path: `${path}/`, firstOf: path, as: "admin" as const }),
-  ),
+  ...[
+    "/purchase-orders",
+    "/goods-receipts",
+    "/inventory",
+    "/inventory/adjustments",
+    "/orders",
+    "/deliveries",
+    "/invoices",
+    "/payments",
+    "/dealers",
+  ].map((path) => ({ path: `${path}/`, firstOf: path, as: "admin" as const })),
+  { path: "/returns/", firstOf: "/sales-returns", as: "admin" },
+  { path: "/returns/new?invoice=", firstOf: "/invoices", as: "admin" },
+  { path: "/payments/refunds/", firstOf: "/refunds", as: "admin" },
+  { path: "/payments/dues/", firstOf: "/dealers", as: "admin" },
+  { path: "/payments/dues/", firstOf: "/dealers", after: "/statement", as: "admin" },
   ...["/platform", "/platform/companies/new", "/platform/plans", "/platform/activity"].map(
     (path) => ({ path, as: "platform" as const }),
   ),
@@ -95,8 +126,8 @@ const findSmallTargets = (page: Page) =>
       .map((item) => item.outerHTML.slice(0, 120)),
   );
 
-for (const { path, as, firstOf } of pages) {
-  test.describe(path, () => {
+for (const { path, as, firstOf, after = "" } of pages) {
+  test.describe(path + after, () => {
     test.use({ storageState: as && sessionFile(as) });
 
     for (const { locale, theme } of looks) {
@@ -110,14 +141,15 @@ for (const { path, as, firstOf } of pages) {
         await page.context().addCookies([{ name: "naba_theme", value: theme, url: baseURL! }]);
         const list = firstOf && (await page.request.get(`/api/v1${firstOf}?order=asc`));
         const id = list ? (await list.json()).data[0].id : "";
-        await open(page, path + id, widths[0]!, locale);
+        await open(page, path + id + after, widths[0]!, locale);
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         // The loading state has text for screen readers. An empty status line of a form has not.
         await expect(page.getByRole("status").locator(".sr-only")).toHaveCount(0);
 
-        if (theme === "dark") await proof(page, `phone/pages${path.replaceAll("/", "-")}`);
+        const picture = (path + after).replaceAll(/[^\w-]+/g, "-");
+        if (theme === "dark") await proof(page, `phone/pages${picture}`);
         for (const width of widths) {
           await page.setViewportSize({ width, height: 800 });
           expect(await findOverflow(page), `${width}px`).toEqual([]);
@@ -132,6 +164,39 @@ for (const { path, as, firstOf } of pages) {
     }
   });
 }
+
+test.describe("large amounts", () => {
+  test.use({ storageState: sessionFile("admin") });
+
+  test("fit in tables with many columns, on every screen", async ({ page }) => {
+    const item = await newItem(
+      page,
+      "FINISHED_GOOD",
+      "Sample Waterproofing Chemical",
+      { quantity: "10", unitCost: "9876543.21" },
+      { dealerPrice: "12345678.90" },
+    );
+    const dealer = await newDealer(page, { openingBalance: "98765432.10" });
+    const invoice = await sold(page, dealer.id, { item, quantity: "3" });
+    const { order } = (await (await page.request.get(`/api/v1/invoices/${invoice.id}`)).json()).data;
+    const name = encodeURIComponent(dealer.name);
+    for (const path of [
+      `/orders/${order.id}`,
+      `/invoices/${invoice.id}`,
+      `/invoices?search=${name}`,
+      `/payments/dues?search=${name}`,
+      `/payments/dues?view=ages&search=${name}`,
+      `/payments/dues/${dealer.id}/statement`,
+    ]) {
+      await open(page, path, 320);
+      await expect(page.getByRole("table").first()).toBeVisible();
+      for (const width of [320, 640, 768, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        expect(await findOverflow(page), `${path} at ${width}px`).toEqual([]);
+      }
+    }
+  });
+});
 
 test.describe("dialogs", () => {
   test.use({ storageState: sessionFile("admin") });

@@ -1,17 +1,7 @@
 import type { DocumentStatus } from "@/components/shared/document-status-badge";
-import type { MoneyKind } from "@/features/money-accounts/api";
+import type { PaymentMethod } from "@/features/money-accounts/payment-methods";
 import { documentApi } from "@/lib/document-api";
 import type { AmountText } from "@/lib/formatters";
-
-/** The kind of account that goes with each way to pay. */
-export const paymentMethods = {
-  CASH: "CASH",
-  BANK: "BANK",
-  CHEQUE: "BANK",
-  MOBILE: "MOBILE",
-} as const satisfies Record<string, MoneyKind>;
-export type PaymentMethod = keyof typeof paymentMethods;
-export const paymentMethodNames = Object.keys(paymentMethods) as PaymentMethod[];
 
 export type SupplierPayment = {
   id: string;

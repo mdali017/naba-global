@@ -5,6 +5,8 @@ export const documentDefaults = {
   invoice: { prefix: "INV-", digits: 5 },
   creditNote: { prefix: "CN-", digits: 5 },
   receipt: { prefix: "MR-", digits: 5 },
+  dealerRefund: { prefix: "RF-", digits: 5 },
+  commission: { prefix: "CM-", digits: 5 },
   purchaseOrder: { prefix: "PO-", digits: 5 },
   goodsReceipt: { prefix: "GRN-", digits: 5 },
   supplierBill: { prefix: "SB-", digits: 5 },

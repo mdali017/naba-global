@@ -9,11 +9,12 @@ import { PageHeader } from "@/components/shared/page-header";
 import { TwoLines } from "@/components/shared/two-lines";
 import { ButtonLink } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/select-field";
+import { paymentMethodNames } from "@/features/money-accounts/payment-methods";
 import { SupplierFilter } from "@/features/suppliers/supplier-select";
 import { useSession } from "@/lib/session-context";
 import { useFormatters } from "@/lib/use-formatters";
 import { useListParams } from "@/lib/use-list-params";
-import { paymentMethodNames, type SupplierPayment, supplierPaymentsApi } from "./api";
+import { type SupplierPayment, supplierPaymentsApi } from "./api";
 
 export function PaymentsPage() {
   const t = useTranslations("SupplierPayments");

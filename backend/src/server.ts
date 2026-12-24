@@ -1,7 +1,8 @@
 import { createApp } from "./app.js";
-import { env } from "./config/env.js";
+import { env, keepAliveTimeout } from "./config/env.js";
 import { logger } from "./lib/logger.js";
 import { prisma } from "./lib/prisma.js";
+import { closePrinter } from "./services/print/pdf.service.js";
 
 const server = createApp().listen(env.PORT, (error) => {
   if (error) {
@@ -11,9 +12,12 @@ const server = createApp().listen(env.PORT, (error) => {
   logger.info(`API listening on http://localhost:${env.PORT}/api/v1`);
 });
 
+server.keepAliveTimeout = keepAliveTimeout;
+
 function shutdown(signal: string) {
   logger.info(`${signal} received, closing server`);
   server.close(async () => {
+    await closePrinter();
     await prisma.$disconnect();
     process.exit(0);
   });

@@ -5,12 +5,14 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { ActiveField } from "@/components/shared/active-field";
 import { useBalanceText } from "@/components/shared/balance";
+import { ActionBar } from "@/components/shared/document-actions";
 import { OpeningBalance, OpeningFields, readOpening } from "@/components/shared/opening-balance";
 import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
 import { RecordForm } from "@/components/shared/record-form";
 import { StatCard } from "@/components/shared/stat-card";
 import { AmountField } from "@/components/ui/amount-field";
+import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SelectField } from "@/components/ui/select-field";
 import { TextAreaField } from "@/components/ui/text-area-field";
@@ -46,7 +48,9 @@ export function DealerPage({ id }: { id: string }) {
   const creditT = useTranslations("CreditModes");
   const format = useFormatters();
   const balanceText = useBalanceText("dealers");
-  const mayPost = useSession().permissions.includes("accounts.post");
+  const duesT = useTranslations("Dues");
+  const { permissions } = useSession();
+  const mayPost = permissions.includes("accounts.post");
   const dealer = dealersApi.useOne(id);
   const places = usePlaces();
 
@@ -55,8 +59,18 @@ export function DealerPage({ id }: { id: string }) {
       <PageHeader
         title={dealer.data?.name ?? t("dealer")}
         actions={
-          dealer.data &&
-          mayPost && <OpeningBalance party="dealers" id={id} opening={dealer.data.opening} />
+          dealer.data && (
+            <ActionBar>
+              {mayPost && (
+                <OpeningBalance party="dealers" id={id} opening={dealer.data.opening} />
+              )}
+              {permissions.includes("payments.view") && (
+                <ButtonLink variant="secondary" href={`/payments/dues/${id}`}>
+                  {duesT("account")}
+                </ButtonLink>
+              )}
+            </ActionBar>
+          )
         }
       />
       <QueryState query={dealer}>
@@ -81,6 +95,7 @@ export function DealerPage({ id }: { id: string }) {
                   }
                 />
               </div>
+              <DealerRecords id={id} />
               <QueryState query={places}>
                 {(list) => <DealerForm key={data.id} dealer={data} places={list} />}
               </QueryState>
@@ -89,6 +104,35 @@ export function DealerPage({ id }: { id: string }) {
         }}
       </QueryState>
     </>
+  );
+}
+
+const records = [
+  { label: "orders", href: "/orders" },
+  { label: "invoices", href: "/invoices" },
+  { label: "returns", href: "/returns" },
+  { label: "payments", href: "/payments" },
+  { label: "pricingRules", href: "/pricing-rules/commissions" },
+] as const;
+
+/** Links to the lists of everything this dealer has, for those this person may open. */
+function DealerRecords({ id }: { id: string }) {
+  const t = useTranslations("Dealers");
+  const navT = useTranslations("Nav");
+  const pricingT = useTranslations("Pricing");
+  const { permissions } = useSession();
+  const visible = records.filter(({ label }) => permissions.includes(`${label}.view`));
+  if (visible.length === 0) return null;
+  return (
+    <Card title={t("records")}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        {visible.map(({ label, href }) => (
+          <ButtonLink key={href} variant="secondary" href={`${href}?dealerId=${id}`}>
+            {label === "pricingRules" ? pricingT("commissionsTab") : navT(label)}
+          </ButtonLink>
+        ))}
+      </div>
+    </Card>
   );
 }
 

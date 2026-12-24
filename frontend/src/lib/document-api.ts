@@ -3,7 +3,7 @@ import { useLocale } from "next-intl";
 import { api, apiPage } from "./api-client";
 import { pickParams } from "./use-list-params";
 
-const commonParams = ["search", "status", "supplierId", "from", "to", "sort", "order"];
+const commonParams = ["search", "status", "supplierId", "dealerId", "from", "to", "sort", "order"];
 
 export type ActionInput = { path: string; body?: object };
 type NewDocument = { id: string; number: string };

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { DocumentStatus } from "@/components/shared/document-status-badge";
-import type { PaymentMethod } from "@/features/supplier-payments/api";
+import type { PaymentMethod } from "@/features/money-accounts/payment-methods";
 import { api, apiPage } from "@/lib/api-client";
 import { documentApi } from "@/lib/document-api";
 import type { AmountText } from "@/lib/formatters";

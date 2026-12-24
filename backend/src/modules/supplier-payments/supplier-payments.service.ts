@@ -8,6 +8,7 @@ import { auditChange, type RequestMeta } from "../../services/audit.service.js";
 import { createOnce, documentNotFound, lockDocument } from "../../services/document.service.js";
 import { postJournal, reverseSource } from "../../services/ledger.service.js";
 import type { AuthContext } from "../auth/auth.repository.js";
+import { assertMoneyAccount } from "../money-accounts/check-account.js";
 import { findOpenItems } from "../supplier-bills/open-items.js";
 import { lockSupplier } from "../suppliers/suppliers.repository.js";
 import type {
@@ -97,15 +98,8 @@ async function check(db: Db, companyId: string, input: PaymentInput) {
     where: { companyId, id: input.supplierId },
     select: { name: true },
   });
-  const account = await db.account.findFirst({
-    where: { companyId, id: input.accountId, isActive: true, moneyKind: { not: null } },
-    select: { moneyKind: true },
-  });
-  if (!supplier || !account) throw new AppError(422, "VALIDATION_FAILED", "Unknown supplier or account");
-  const fits = { CASH: "CASH", BANK: "BANK", CHEQUE: "BANK", MOBILE: "MOBILE" } as const;
-  if (fits[input.method] !== account.moneyKind) {
-    throw new AppError(422, "VALIDATION_FAILED", "This account does not fit the payment method");
-  }
+  if (!supplier) throw new AppError(422, "VALIDATION_FAILED", "Unknown supplier");
+  await assertMoneyAccount(db, companyId, input);
   return supplier.name;
 }
 

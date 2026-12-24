@@ -9,13 +9,13 @@ import { Facts } from "@/components/shared/facts";
 import { OpenLink } from "@/components/shared/open-link";
 import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
+import { Totals } from "@/components/shared/totals";
 import { TwoLines } from "@/components/shared/two-lines";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useSession } from "@/lib/session-context";
 import { useFormatters } from "@/lib/use-formatters";
 import { type OrderLine, type PurchaseOrderDetail, purchaseOrdersApi } from "./api";
-import { Totals } from "./order-form";
 
 export function OrderPage({ id }: { id: string }) {
   const t = useTranslations("PurchaseOrders");

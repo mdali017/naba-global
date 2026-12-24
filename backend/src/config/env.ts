@@ -25,6 +25,10 @@ const envSchema = z
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
     WEB_ORIGINS: z.string().default("http://localhost:3000").transform(list),
     TRUST_PROXY: z.string().default("loopback").transform(list),
+    CHROME_PATH: z
+      .string()
+      .optional()
+      .transform((value) => value || undefined),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),
@@ -47,3 +51,10 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+/**
+ * How long an unused connection stays open. The web app keeps its connections to the API and uses
+ * them again. With Node's 5 seconds one was sometimes closed just as a request came in, which the
+ * visitor saw as an error.
+ */
+export const keepAliveTimeout = 75_000;

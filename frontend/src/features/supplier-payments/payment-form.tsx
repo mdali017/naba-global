@@ -8,12 +8,12 @@ import { QueryState } from "@/components/shared/query-state";
 import { RecordForm } from "@/components/shared/record-form";
 import { AmountField } from "@/components/ui/amount-field";
 import { Card } from "@/components/ui/card";
-import { SelectField } from "@/components/ui/select-field";
 import { TextAreaField } from "@/components/ui/text-area-field";
 import { TextField } from "@/components/ui/text-field";
 import { type MoneyAccount, useMoneyAccounts } from "@/features/money-accounts/api";
+import { MoneyFields } from "@/features/money-accounts/money-fields";
 import { useOpenItems } from "@/features/supplier-bills/api";
-import { SupplierSelect } from "@/features/suppliers/supplier-select";
+import { SupplierSelect, useSupplierOptions } from "@/features/suppliers/supplier-select";
 import { today } from "@/lib/dates";
 import { amountOf, optionalOf, textOf } from "@/lib/form";
 import { moneyText, sum } from "@/lib/math";
@@ -21,9 +21,6 @@ import { useNewId } from "@/lib/new-id";
 import { useFormatters } from "@/lib/use-formatters";
 import {
   type PaymentInput,
-  type PaymentMethod,
-  paymentMethodNames,
-  paymentMethods,
   type SupplierPaymentDetail,
   supplierPaymentsApi,
 } from "./api";
@@ -92,26 +89,21 @@ function Fields(props: PaymentFormProps & { accounts: MoneyAccount[] }) {
   const { payment, backHref, save, onSave, accounts } = props;
   const t = useTranslations("SupplierPayments");
   const documentT = useTranslations("Documents");
-  const methodT = useTranslations("PaymentMethods");
   const format = useFormatters();
   const params = useSearchParams();
   const [supplierId, setSupplierId] = useState(
     payment?.supplier.id ?? params.get("supplier") ?? "",
   );
-  const [method, setMethod] = useState<PaymentMethod>(payment?.method ?? "CASH");
   const { data: openItems } = useOpenItems(supplierId);
-  const fitting = accounts.filter(
-    (account) =>
-      account.kind === paymentMethods[method] &&
-      (account.isActive || account.id === payment?.account.id),
-  );
+  // The supplier in the address is only chosen once the list is there.
+  const { isLoading } = useSupplierOptions();
 
   function submit(form: FormData) {
     onSave({
       supplierId,
       date: textOf(form, "date"),
       amount: amountOf(form, "amount"),
-      method,
+      method: textOf(form, "method") as PaymentInput["method"],
       accountId: textOf(form, "accountId"),
       reference: optionalOf(form, "reference"),
       note: optionalOf(form, "note"),
@@ -119,7 +111,7 @@ function Fields(props: PaymentFormProps & { accounts: MoneyAccount[] }) {
   }
 
   return (
-    <RecordForm listHref={backHref} editable save={save} onSave={submit}>
+    <RecordForm listHref={backHref} editable ready={!isLoading} save={save} onSave={submit}>
       <Card title={documentT("details")}>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <SupplierSelect
@@ -147,33 +139,7 @@ function Fields(props: PaymentFormProps & { accounts: MoneyAccount[] }) {
             defaultValue={payment?.amount ?? params.get("amount") ?? ""}
             required
           />
-          <SelectField
-            label={t("method")}
-            value={method}
-            onChange={(event) => setMethod(event.target.value as PaymentMethod)}
-            options={paymentMethodNames.map((name) => ({ value: name, label: methodT(name) }))}
-          />
-          <SelectField
-            // Another method has other accounts, so the choice starts again.
-            key={paymentMethods[method]}
-            label={t("account")}
-            hint={fitting.length === 0 ? t("noAccount") : undefined}
-            name="accountId"
-            defaultValue={
-              fitting.some((account) => account.id === payment?.account.id)
-                ? payment?.account.id
-                : fitting[0]?.id
-            }
-            options={fitting.map(({ id, name }) => ({ value: id, label: name }))}
-            required
-          />
-          <TextField
-            label={t(method === "CHEQUE" ? "chequeNumber" : "reference")}
-            name="reference"
-            maxLength={100}
-            autoComplete="off"
-            defaultValue={payment?.reference ?? ""}
-          />
+          <MoneyFields accounts={accounts} accountLabel={t("account")} saved={payment} />
           <TextAreaField
             label={documentT("note")}
             name="note"

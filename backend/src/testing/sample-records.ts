@@ -6,6 +6,12 @@ import { prisma } from "../lib/prisma.js";
 import type { AuthContext } from "../modules/auth/auth.repository.js";
 import { newDealerSchema } from "../modules/dealers/dealers.schema.js";
 import { insertDealers } from "../modules/dealers/dealers.service.js";
+import { newPaymentSchema } from "../modules/dealer-payments/dealer-payments.schema.js";
+import { createPayment, postPayment } from "../modules/dealer-payments/dealer-payments.service.js";
+import { newRefundSchema } from "../modules/dealer-refunds/dealer-refunds.schema.js";
+import { createRefund } from "../modules/dealer-refunds/dealer-refunds.service.js";
+import { newDeliverySchema } from "../modules/deliveries/deliveries.schema.js";
+import { createDelivery, postDelivery } from "../modules/deliveries/deliveries.service.js";
 import { employeeSchema } from "../modules/employees/employees.schema.js";
 import { insertEmployees } from "../modules/employees/employees.service.js";
 import { newReceiptSchema } from "../modules/goods-receipts/goods-receipts.schema.js";
@@ -15,10 +21,18 @@ import {
   createAdjustment,
   moveAdjustment,
 } from "../modules/inventory/adjustments.service.js";
+import { newOrderSchema as newSalesOrderSchema } from "../modules/orders/orders.schema.js";
+import {
+  approveOrder,
+  createOrder as createSalesOrder,
+  moveOrder as moveSalesOrder,
+} from "../modules/orders/orders.service.js";
 import { productSchema } from "../modules/products/products.schema.js";
 import { insertProducts } from "../modules/products/products.service.js";
 import { newOrderSchema } from "../modules/purchase-orders/purchase-orders.schema.js";
 import { createOrder, moveOrder } from "../modules/purchase-orders/purchase-orders.service.js";
+import { newReturnSchema } from "../modules/sales-returns/sales-returns.schema.js";
+import { createReturn } from "../modules/sales-returns/sales-returns.service.js";
 import { newSupplierSchema } from "../modules/suppliers/suppliers.schema.js";
 import { insertSuppliers } from "../modules/suppliers/suppliers.service.js";
 
@@ -124,6 +138,7 @@ export async function addSampleRecords(companyId: string, userId: string) {
     ]);
   });
   await addSampleStock(auth, day);
+  await addSampleSales(auth, day);
 }
 
 /** Opening stock, and an order whose first half has arrived. */
@@ -191,4 +206,99 @@ async function addSampleStock(auth: AuthContext, day: (daysAgo: number) => strin
   });
   await createReceipt(auth, receipt, {});
   await postReceipt(auth, receiptId, {});
+}
+
+/** One dealer who bought and paid a part, an order that waits, and a cheque at the bank. */
+async function addSampleSales(auth: AuthContext, day: (daysAgo: number) => string) {
+  const { companyId } = auth;
+  const itemOf = (sku: string) => prisma.item.findFirstOrThrow({ where: { companyId, sku } });
+  const dealerOf = (name: string) => prisma.dealer.findFirstOrThrow({ where: { companyId, name } });
+  const [coat, glue] = [await itemOf("SMP-RC-5L"), await itemOf("SMP-TG-20")];
+  const [traders, hardware] = [await dealerOf("Sample Traders"), await dealerOf("Example Hardware")];
+
+  async function addOrder(dealerId: string, date: string, lines: [typeof coat, string][]) {
+    const id = randomUUID();
+    const order = newSalesOrderSchema.parse({
+      id,
+      dealerId,
+      date,
+      lines: lines.map(([item, quantity]) => ({ itemId: item.id, unitId: item.unitId, quantity })),
+    });
+    await createSalesOrder(auth, order, {});
+    await moveSalesOrder(auth, id, "submit", undefined, {});
+    return id;
+  }
+  const running = await addOrder(traders.id, day(5), [
+    [coat, "10"],
+    [glue, "40"],
+  ]);
+  // The opening balance is overdue by now, so this order needs the owner's word.
+  await approveOrder(auth, running, {}, { overrideReason: "Sample: agreed by phone" });
+  await addOrder(hardware.id, day(1), [[glue, "20"]]);
+
+  const lines = await prisma.salesOrderLine.findMany({
+    where: { companyId, orderId: running },
+    orderBy: { position: "asc" },
+  });
+  const deliveryId = randomUUID();
+  const delivery = newDeliverySchema.parse({
+    id: deliveryId,
+    orderId: running,
+    date: day(3),
+    driver: "Sample Driver",
+    vehicle: "SAMPLE-11-0000",
+    lines: [
+      { orderLineId: lines[0]!.id, quantity: "4" },
+      { orderLineId: lines[1]!.id, quantity: "40" },
+    ],
+  });
+  await createDelivery(auth, delivery, {});
+  await postDelivery(auth, deliveryId, {});
+
+  const accountOf = (moneyKind: "CASH" | "BANK") =>
+    prisma.account.findFirst({ where: { companyId, moneyKind } });
+  const bank =
+    (await accountOf("BANK")) ??
+    (await prisma.account.create({
+      data: { companyId, code: "1001", name: "Sample Bank", type: "ASSET", moneyKind: "BANK" },
+    }));
+  const cash = await accountOf("CASH");
+  const payment = (extra: object) =>
+    newPaymentSchema.parse({ id: randomUUID(), dealerId: traders.id, date: day(2), ...extra });
+  const paid = payment({ amount: "15000", method: "CASH", accountId: cash!.id });
+  const cheque = payment({
+    amount: "5000",
+    method: "CHEQUE",
+    accountId: bank.id,
+    reference: "SAMPLE-001",
+    bankName: "Sample Bank",
+  });
+  for (const input of [paid, cheque]) {
+    await createPayment(auth, input, {});
+    await postPayment(auth, input.id, {}, {});
+  }
+
+  // Two drafts, so these lists have something to open as well.
+  const invoice = await prisma.invoice.findFirstOrThrow({
+    where: { companyId, deliveryId },
+    include: { lines: { orderBy: { position: "asc" } } },
+  });
+  const goodsBack = newReturnSchema.parse({
+    id: randomUUID(),
+    invoiceId: invoice.id,
+    date: day(1),
+    reason: "Sample: wrong shade",
+    lines: [{ invoiceLineId: invoice.lines[0]!.id, good: "1" }],
+  });
+  await createReturn(auth, goodsBack, {});
+  const refund = newRefundSchema.parse({
+    id: randomUUID(),
+    dealerId: hardware.id,
+    date: day(1),
+    amount: "500",
+    method: "CASH",
+    accountId: cash!.id,
+    reason: "Sample: asked for it back",
+  });
+  await createRefund(auth, refund, {});
 }

@@ -2,7 +2,8 @@
 export const permissionActions = {
   dashboard: ["view"],
   dealers: ["view", "create", "export"],
-  orders: ["view", "create", "approve", "export"],
+  /** "override" approves an order against the credit rules. */
+  orders: ["view", "create", "approve", "override", "export"],
   deliveries: ["view", "create", "post"],
   invoices: ["view", "export"],
   returns: ["view", "create", "approve"],

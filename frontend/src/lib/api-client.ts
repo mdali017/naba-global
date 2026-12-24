@@ -42,14 +42,26 @@ async function request(path: string, options: Options) {
   return response.status === 204 ? undefined : response.json();
 }
 
-/** Fetches a file and hands it to the browser to save. */
-export async function downloadFile(path: string, name: string) {
-  const address = URL.createObjectURL(await (await send(path, {})).blob());
+function saveAs(address: string, name: string) {
   const link = document.createElement("a");
   link.href = address;
   link.download = name;
   link.click();
+}
+
+/** Fetches a file and hands it to the browser to save. */
+export async function downloadFile(path: string, name: string) {
+  const address = URL.createObjectURL(await (await send(path, {})).blob());
+  saveAs(address, name);
   URL.revokeObjectURL(address);
+}
+
+/** Shows a PDF in a tab of its own, or saves it when the browser does not allow that. */
+export async function openPdf(path: string, name: string) {
+  const address = URL.createObjectURL(await (await send(path, {})).blob());
+  if (!window.open(address, "_blank")) saveAs(address, name);
+  // The tab needs a moment to load it.
+  setTimeout(() => URL.revokeObjectURL(address), 60_000);
 }
 
 /** Calls the API from the browser and returns its `data`. */

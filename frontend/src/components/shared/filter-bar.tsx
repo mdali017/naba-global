@@ -56,6 +56,7 @@ export function FilterBar({ search, searchHint, onSearch, children }: FilterBarP
 
   function searchNow() {
     clearTimeout(timer.current);
+    timer.current = undefined;
     onSearch(inputRef.current?.value.trim() ?? "");
   }
 
@@ -76,6 +77,8 @@ export function FilterBar({ search, searchHint, onSearch, children }: FilterBarP
             placeholder={searchHint}
             defaultValue={search}
             maxLength={100}
+            // Before a link is followed: a search that comes later would call the new page off.
+            onBlur={() => timer.current && searchNow()}
             onChange={() => {
               clearTimeout(timer.current);
               timer.current = setTimeout(searchNow, 300);

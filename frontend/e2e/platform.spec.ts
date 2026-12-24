@@ -1,29 +1,7 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
-import { newEmail, rowOf, signInElsewhere, unique } from "./helpers";
+import { expect, test } from "@playwright/test";
+import { newEmail, onboard, rowOf, signInElsewhere, unique } from "./helpers";
 import { proof } from "./proof";
 import { emailOf, sessionFile } from "./users";
-
-type NewCompany = { plan?: string; paidUntil?: string; graceDays?: string; picture?: string };
-
-/** Brings in a company through the console and signs its admin in on another device. */
-async function onboard(page: Page, browser: Browser, company: string, options: NewCompany = {}) {
-  const { plan, paidUntil, graceDays, picture } = options;
-  const email = newEmail();
-  await page.goto("/platform/companies/new");
-  await page.getByLabel("Company name").fill(company);
-  if (plan) await page.getByLabel("Plan").selectOption({ label: plan });
-  if (paidUntil) await page.getByLabel("Paid until").fill(paidUntil);
-  if (graceDays) await page.getByLabel("Grace days").fill(graceDays);
-  await page.getByLabel("Name", { exact: true }).fill("Second Owner");
-  await page.getByLabel("Email").fill(email);
-  if (picture) await proof(page, picture);
-  await page.getByRole("button", { name: "Save" }).click();
-  const dialog = page.getByRole("dialog");
-  const link = await dialog.getByLabel("Link").inputValue();
-  await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(rowOf(page, company)).toBeVisible();
-  return signInElsewhere(browser, email, link);
-}
 
 test.describe("platform super admin", () => {
   test.use({ storageState: sessionFile("platform") });

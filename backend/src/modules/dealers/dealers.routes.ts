@@ -13,6 +13,7 @@ import {
   getDealer,
   listDealers,
   listExecutives,
+  listOptions,
   listPlaces,
   updateDealer,
 } from "./dealers.controller.js";
@@ -28,6 +29,7 @@ const query = validateQuery(listDealersSchema);
 dealersRoutes.use(authenticate);
 dealersRoutes.get("/", view, query, listDealers);
 dealersRoutes.get("/export", requirePermission("dealers.export"), query, exportDealers);
+dealersRoutes.get("/options", view, listOptions);
 dealersRoutes.get("/executives", view, listExecutives);
 dealersRoutes.get("/places", view, listPlaces);
 addImportRoutes(dealersRoutes, dealerImport);

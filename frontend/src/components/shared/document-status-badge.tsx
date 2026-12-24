@@ -11,6 +11,21 @@ const tones = {
   POSTED: "success",
   REVERSED: "danger",
   CANCELLED: "danger",
+  PARTLY_DELIVERED: "info",
+  DELIVERED: "success",
+  // Money from dealers.
+  CLAIMED: "warning",
+  PENDING_CLEARANCE: "warning",
+  BOUNCED: "danger",
+  REJECTED: "danger",
+  // Invoices.
+  OPEN: "info",
+  OVERDUE: "danger",
+  PAID: "success",
+  // Commissions.
+  ACCRUED: "warning",
+  REVIEWED: "info",
+  CREDITED: "success",
 } satisfies Record<string, Tone>;
 
 export type DocumentStatus = keyof typeof tones;
