@@ -1,0 +1,77 @@
+/*
+ * Design tokens. Components use these names only, never raw colors.
+ * Contrast of every text pair is enforced by tokens.test.ts.
+ */
+:root {
+  color-scheme: light;
+
+  --background: #f5f5f5;
+  --surface: #ffffff;
+  --surface-hover: #f0f1f4;
+  --border: #dfe2e7;
+  --field-border: #858f9b;
+  --text: #373737;
+  --muted: #5b6773;
+
+  --primary: #03045e;
+  --primary-hover: #1b1d7a;
+  --on-primary: #ffffff;
+  --accent: #d90429;
+
+  --success: #146c43;
+  --success-soft: #e3f3ea;
+  --warning: #8a4b00;
+  --warning-soft: #fdf0dc;
+  --danger: #c20324;
+  --danger-soft: #fde8ec;
+  --info: #1d4e89;
+  --info-soft: #e4edf8;
+  --neutral-soft: #eceef1;
+
+  --sidebar: #03045e;
+  --sidebar-text: #ffffff;
+  --sidebar-muted: #bfc1e6;
+  --sidebar-hover: #1b1d7a;
+  --sidebar-border: #24267f;
+
+  --chart-1: #2f3bb8;
+  --chart-2: #0e9f8e;
+  --chart-grid: #e6e8ec;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #1f212c;
+  --surface: #2a2c38;
+  --surface-hover: #343745;
+  --border: #3d4050;
+  --field-border: #7d8396;
+  --text: #e8eaf0;
+  --muted: #afb5bb;
+
+  --primary: #8e97ff;
+  --primary-hover: #a6adff;
+  --on-primary: #14151d;
+  --accent: #ff6b7f;
+
+  --success: #6fd3a0;
+  --success-soft: #233f37;
+  --warning: #f2b45c;
+  --warning-soft: #43382a;
+  --danger: #ff8c9b;
+  --danger-soft: #472b38;
+  --info: #9cc3f5;
+  --info-soft: #2a3a52;
+  --neutral-soft: #3a3d4b;
+
+  --sidebar: #181a23;
+  --sidebar-text: #e8eaf0;
+  --sidebar-muted: #afb5bb;
+  --sidebar-hover: #2a2c38;
+  --sidebar-border: #2f3240;
+
+  --chart-1: #7681f5;
+  --chart-2: #1fa391;
+  --chart-grid: #3a3d4b;
+}

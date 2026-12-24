@@ -1,0 +1,29 @@
+import type { RequestHandler } from "express";
+import { currentAuth } from "../../middlewares/authenticate.js";
+import { requestMeta } from "../../services/audit.service.js";
+import type { LoginInput } from "./auth.schema.js";
+import * as authService from "./auth.service.js";
+import { clearSessionCookie, setSessionCookie } from "./session-cookie.js";
+
+export const login: RequestHandler<Record<string, string>, unknown, LoginInput> = async (req, res) => {
+  setSessionCookie(res, await authService.login(req.body, requestMeta(req)));
+  res.status(204).end();
+};
+
+export const logout: RequestHandler = async (req, res) => {
+  await authService.logout(currentAuth(req), requestMeta(req));
+  clearSessionCookie(res);
+  res.status(204).end();
+};
+
+export const me: RequestHandler = (req, res) => {
+  const auth = currentAuth(req);
+  res.set("Cache-Control", "no-store").json({
+    data: {
+      user: { id: auth.userId, name: auth.userName, email: auth.email },
+      company: { id: auth.companyId, name: auth.companyName },
+      role: { name: auth.roleName, key: auth.roleKey },
+      permissions: auth.permissions,
+    },
+  });
+};

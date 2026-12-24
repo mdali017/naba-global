@@ -1,0 +1,132 @@
+// Tables live in the private "erp" schema (see src/config/database-url.ts), because
+// Supabase can expose the "public" schema through its own web API.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum CompanyStatus {
+  ACTIVE
+  SUSPENDED
+
+  @@map("company_status")
+}
+
+model Company {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  name      String
+  status    CompanyStatus @default(ACTIVE)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  roles       Role[]
+  memberships Membership[]
+  auditLogs   AuditLog[]
+
+  @@map("companies")
+}
+
+/// A person who can sign in. Access to a company comes from a membership.
+model User {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  name         String
+  /// Always stored trimmed and in lower case.
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  memberships Membership[]
+  auditLogs   AuditLog[]
+
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  name        String
+  /// Set for the built-in roles: admin, accounts, sales, factory.
+  systemKey   String?  @map("system_key")
+  /// Values from src/config/permissions.ts, for example "orders.approve".
+  permissions String[]
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company     Company      @relation(fields: [companyId], references: [id])
+  memberships Membership[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, name])
+  @@unique([companyId, systemKey])
+  @@map("roles")
+}
+
+model Membership {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  company  Company   @relation(fields: [companyId], references: [id])
+  user     User      @relation(fields: [userId], references: [id])
+  // Includes company_id, so a member can never hold another company's role.
+  role     Role      @relation(fields: [companyId, roleId], references: [companyId, id])
+  sessions Session[]
+
+  @@unique([companyId, userId])
+  @@index([userId])
+  @@index([companyId, roleId])
+  @@map("memberships")
+}
+
+model Session {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  /// SHA-256 of the cookie value, so a leaked table cannot be used to sign in.
+  tokenHash  String   @unique @map("token_hash")
+  companyId  String   @map("company_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  ip         String?
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+
+  membership Membership @relation(fields: [companyId, userId], references: [companyId, userId], onDelete: Cascade)
+
+  @@index([companyId, userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// Append only. A database trigger rejects updates and deletes.
+model AuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  companyId  String?  @map("company_id") @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String
+  targetType String   @map("target_type")
+  targetId   String?  @map("target_id")
+  before     Json?
+  after      Json?
+  reason     String?
+  requestId  String?  @map("request_id")
+  ip         String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  actor   User?    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, createdAt])
+  @@index([companyId, targetType, targetId])
+  @@map("audit_logs")
+}

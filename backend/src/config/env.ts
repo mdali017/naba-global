@@ -1,0 +1,49 @@
+import { z } from "zod";
+import { findDatabaseUrlProblem, isLocalDatabase } from "./database-url.js";
+
+const list = (value: string) =>
+  value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    DATABASE_URL: z
+      .string("is missing. Copy it from Supabase, see .env.example")
+      .min(1, "is empty. Copy it from Supabase, see .env.example")
+      .superRefine((value, context) => {
+        const problem = value && findDatabaseUrlProblem(value);
+        if (problem) context.addIssue({ code: "custom", message: problem });
+      }),
+    DATABASE_CA_CERT: z
+      .string()
+      .optional()
+      .transform((value) => value || undefined),
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+    WEB_ORIGINS: z.string().default("http://localhost:3000").transform(list),
+    TRUST_PROXY: z.string().default("loopback").transform(list),
+    LOG_LEVEL: z
+      .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+      .default("info"),
+  })
+  .refine(
+    (value) =>
+      value.NODE_ENV !== "production" ||
+      value.DATABASE_CA_CERT !== undefined ||
+      isLocalDatabase(value.DATABASE_URL),
+    {
+      path: ["DATABASE_CA_CERT"],
+      message: "is required in production, so the database's identity is verified",
+    },
+  );
+
+const parsed = envSchema.safeParse(process.env);
+
+if (!parsed.success) {
+  throw new Error(`Invalid environment variables:\n${z.prettifyError(parsed.error)}`);
+}
+
+export const env = parsed.data;

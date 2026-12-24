@@ -1,0 +1,101 @@
+import {
+  Factory,
+  Landmark,
+  LayoutDashboard,
+  type LucideIcon,
+  Settings,
+  ShoppingCart,
+  Store,
+  Users,
+} from "lucide-react";
+import type en from "@/messages/en.json";
+
+export type NavLabel = keyof typeof en.Nav;
+export type Phase = "M1" | "M2" | "M3" | "M4";
+
+export type NavLink = { label: NavLabel; href: string; phase: Phase };
+export type NavGroup = { label: NavLabel; icon: LucideIcon; links: NavLink[] };
+
+export const dashboardLink = { label: "dashboard", href: "/", icon: LayoutDashboard } as const;
+
+/**
+ * `phase` is the build phase from the SRD roadmap.
+ * Labels match the API's permission names: "orders" needs "orders.view".
+ */
+export const navGroups: NavGroup[] = [
+  {
+    label: "sales",
+    icon: Store,
+    links: [
+      { label: "dealers", href: "/dealers", phase: "M1" },
+      { label: "orders", href: "/orders", phase: "M3" },
+      { label: "deliveries", href: "/deliveries", phase: "M3" },
+      { label: "invoices", href: "/invoices", phase: "M3" },
+      { label: "returns", href: "/returns", phase: "M3" },
+      { label: "payments", href: "/payments", phase: "M3" },
+      { label: "pricingRules", href: "/pricing-rules", phase: "M3" },
+    ],
+  },
+  {
+    label: "purchase",
+    icon: ShoppingCart,
+    links: [
+      { label: "suppliers", href: "/suppliers", phase: "M1" },
+      { label: "purchaseOrders", href: "/purchase-orders", phase: "M2" },
+      { label: "goodsReceipts", href: "/goods-receipts", phase: "M2" },
+      { label: "supplierBills", href: "/supplier-bills", phase: "M2" },
+      { label: "supplierPayments", href: "/supplier-payments", phase: "M2" },
+    ],
+  },
+  {
+    label: "factory",
+    icon: Factory,
+    links: [
+      { label: "products", href: "/products", phase: "M1" },
+      { label: "inventory", href: "/inventory", phase: "M2" },
+      { label: "production", href: "/production", phase: "M2" },
+    ],
+  },
+  {
+    label: "finance",
+    icon: Landmark,
+    links: [
+      { label: "accounts", href: "/accounts", phase: "M4" },
+      { label: "reports", href: "/reports", phase: "M4" },
+    ],
+  },
+  {
+    label: "people",
+    icon: Users,
+    links: [
+      { label: "employees", href: "/employees", phase: "M1" },
+      { label: "salaryPayments", href: "/salary-payments", phase: "M4" },
+    ],
+  },
+  {
+    label: "administration",
+    icon: Settings,
+    links: [
+      { label: "settings", href: "/settings", phase: "M1" },
+      { label: "users", href: "/users", phase: "M1" },
+      { label: "auditLog", href: "/audit-log", phase: "M1" },
+    ],
+  },
+];
+
+export const canOpen = (link: NavLink, permissions: string[]) =>
+  permissions.includes(`${link.label}.view`);
+
+export function visibleNavGroups(permissions: string[]) {
+  return navGroups
+    .map((group) => ({ ...group, links: group.links.filter((link) => canOpen(link, permissions)) }))
+    .filter((group) => group.links.length > 0);
+}
+
+export function isActivePath(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function findNavLink(pathname: string) {
+  return navGroups.flatMap((group) => group.links).find((link) => link.href === pathname);
+}

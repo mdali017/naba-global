@@ -1,0 +1,190 @@
+NABA Global Limited – Software Requirement Document (SRD)
+
+Project Overview
+
+NABA Global Limited requires a web-based Business Management (ERP) System to efficiently manage its business operations from a single platform. The system will streamline the management of employees, products, factory inventory, dealers, sales, payments, accounts, and business reports while improving operational efficiency and decision-making.
+
+User Roles
+
+The system will support the following user roles with role-based access permissions:
+
+- Super Admin
+- Admin
+- Accounts
+- Sales Executive
+- Factory/Store Manager
+
+---
+
+Module 1: Dashboard
+
+The dashboard will provide a quick overview of business performance, including:
+
+- Total Products
+- Total Dealers
+- Total Sales
+- Total Outstanding Due
+- Current Stock
+- Monthly Income
+- Monthly Expenses
+- Low Stock Alerts
+
+---
+
+Module 2: Employee Management
+
+Features:
+
+- Add, edit, and delete employees
+- Employee name
+- Designation
+- Department
+- Mobile number
+- Email address
+- Residential address
+- Joining date
+- Active/Inactive status
+
+---
+
+Module 3: Product Management
+
+Each product should include:
+
+- Product Name
+- Product Code (SKU)
+- Product Category
+- Product Size (1L, 5L, 10L, 20L)
+- Purchase Price
+- Selling Price
+- Current Stock
+- Product Image
+
+---
+
+Module 4: Factory & Inventory Management
+
+Inventory management features include:
+
+Raw Materials
+
+- Raw material inventory
+- Stock monitoring
+
+Empty Bucket Inventory
+
+- 1L Bucket
+- 5L Bucket
+- 10L Bucket
+- 20L Bucket
+
+Finished Goods
+
+- Finished product stock management
+
+Inventory Operations
+
+- Stock In
+- Stock Out
+- Inventory Transaction History
+
+---
+
+Module 5: Dealer Management
+
+Dealer management features:
+
+- Division-wise dealer list
+- Dealer information
+- Business address
+- Contact person
+- Mobile number
+- Dealer status (Active/Inactive)
+
+---
+
+Module 6: Sales & Invoice Management
+
+Sales features:
+
+- Dealer invoice creation
+- Product selection
+- Quantity
+- Unit price
+- Discount
+- VAT (if applicable)
+- Printable invoice
+
+---
+
+Module 7: Dealer Payment & Due Management
+
+Payment management includes:
+
+- Payment entry
+- Outstanding due tracking
+- Payment history
+- Due reports
+- Payment reminder option
+
+---
+
+Module 8: Accounts Management
+
+Accounting features:
+
+- Daily income
+- Daily expenses
+- Monthly income & expenses
+- Yearly income & expenses
+- Profit & Loss Report
+
+---
+
+Module 9: Reports
+
+Generate business reports including:
+
+- Sales Report
+- Dealer Report
+- Inventory/Stock Report
+- Outstanding Due Report
+- Income & Expense Report
+- Export reports to PDF and Excel
+
+---
+
+Module 10: Settings
+
+Administrative settings include:
+
+- Company information
+- User management
+- Password management
+- Database backup & restore
+
+---
+
+Recommended Technology Stack
+
+- Laravel Framework
+- MySQL Database
+- Responsive UI (Desktop & Mobile)
+- Secure Authentication & Role-Based Access Control
+- Modern Dashboard Interface
+
+---
+
+Future Enhancements
+
+The following features may be added in future versions:
+
+- SMS Notifications
+- WhatsApp Notifications
+- Mobile Application (Android & iOS)
+- Barcode & QR Code System
+- Courier Service Integration
+- Third-Party Accounting Software Integration
+- Business Analytics Dashboard
+- Multi-Branch Management
+- Production/Batch Management

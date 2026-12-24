@@ -1,0 +1,39 @@
+import type { ErrorRequestHandler } from "express";
+import { z, ZodError } from "zod";
+import { AppError } from "../lib/errors.js";
+
+function toAppError(error: unknown): AppError {
+  if (error instanceof AppError) return error;
+
+  if (error instanceof ZodError) {
+    return new AppError(422, "VALIDATION_FAILED", "Validation failed", z.flattenError(error));
+  }
+
+  // Errors raised by express.json() carry a 4xx status.
+  const status = (error as { status?: unknown } | null)?.status;
+  if (status === 413) return new AppError(413, "PAYLOAD_TOO_LARGE", "Request body is too large");
+  if (typeof status === "number" && status >= 400 && status < 500) {
+    return new AppError(status, "INVALID_REQUEST", "Request could not be read");
+  }
+
+  return new AppError(500, "INTERNAL_ERROR", "Something went wrong");
+}
+
+export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
+
+  const appError = toAppError(error);
+  if (appError.status >= 500) req.log.error({ err: error }, "Unhandled error");
+
+  res.status(appError.status).json({
+    error: {
+      code: appError.code,
+      message: appError.message,
+      details: appError.details,
+      requestId: req.id,
+    },
+  });
+};

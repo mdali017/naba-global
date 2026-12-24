@@ -1,0 +1,18 @@
+import { PrismaPg } from "@prisma/adapter-pg";
+import { databaseSchema, readDatabaseUrl } from "../config/database-url.js";
+import { env } from "../config/env.js";
+import { type Prisma, PrismaClient } from "../generated/prisma/client.js";
+
+const { pool } = readDatabaseUrl(env.DATABASE_URL, env.DATABASE_CA_CERT);
+
+export const prisma = new PrismaClient({
+  adapter: new PrismaPg(
+    { ...pool, max: env.DATABASE_POOL_MAX, connectionTimeoutMillis: 10_000 },
+    { schema: databaseSchema },
+  ),
+  // The defaults (2 s to start, 5 s to finish) are too tight for a database in a distant region.
+  transactionOptions: { maxWait: 10_000, timeout: 20_000 },
+});
+
+/** The client, or the transaction the caller is already in. */
+export type Db = Prisma.TransactionClient;
