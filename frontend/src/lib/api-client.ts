@@ -38,8 +38,9 @@ async function send(path: string, { method = "GET", body }: Options) {
 }
 
 async function request(path: string, options: Options) {
-  const response = await send(path, options);
-  return response.status === 204 ? undefined : response.json();
+  // Nothing at all comes back when there is nothing to say, such as after a step was taken.
+  const text = await (await send(path, options)).text();
+  return text ? JSON.parse(text) : undefined;
 }
 
 function saveAs(address: string, name: string) {

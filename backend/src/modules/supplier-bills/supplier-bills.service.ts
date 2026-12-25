@@ -120,7 +120,8 @@ export async function getBill({ companyId }: AuthContext, id: string) {
           amount: true,
           payment: { select: { id: true, number: true, date: true, method: true } },
         },
-        orderBy: { createdAt: "asc" },
+        // What was settled at the same moment stays in the order in which it was settled.
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       },
     },
   });

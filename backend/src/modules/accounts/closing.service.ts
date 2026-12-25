@@ -4,6 +4,7 @@ import { AppError } from "../../lib/errors.js";
 import { Decimal, moneyText } from "../../lib/money.js";
 import { type Db, prisma } from "../../lib/prisma.js";
 import { auditChange, type RequestMeta } from "../../services/audit.service.js";
+import { ensureProfile } from "../../services/ledger.service.js";
 import type { AuthContext } from "../auth/auth.repository.js";
 import type { CloseInput } from "./accounts.schema.js";
 
@@ -119,7 +120,7 @@ export async function closeBooks(
     throw new AppError(422, "VALIDATION_FAILED", "Only days that are over can be closed");
   }
   await prisma.$transaction(async (tx) => {
-    await tx.companyProfile.upsert({ where: { companyId }, create: { companyId }, update: {} });
+    await ensureProfile(tx, companyId);
     // Postings hold this row while they run, so none slips into a period that is being closed.
     const [row] = await tx.$queryRaw<{ closed: Date | null }[]>`
       SELECT books_closed_through AS closed FROM erp.company_profiles

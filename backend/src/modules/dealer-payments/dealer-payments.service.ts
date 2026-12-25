@@ -91,7 +91,8 @@ export async function getPayment(auth: AuthContext, id: string) {
   const used = await prisma.dealerAllocation.findMany({
     where: { companyId, source: "PAYMENT", sourceId: id, voidedAt: null },
     select: { id: true, target: true, targetId: true, amount: true, date: true },
-    orderBy: { createdAt: "asc" },
+    // What was settled at the same moment stays in the order in which it was settled.
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
   const invoices = await prisma.invoice.findMany({
     where: { companyId, id: { in: used.map((entry) => entry.targetId) } },

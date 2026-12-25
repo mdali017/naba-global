@@ -64,11 +64,22 @@ async function findAccounts(db: Db, companyId: string, keys: AccountKey[]) {
   return find();
 }
 
+/** Makes the row that says until when the books are closed. A new company does not have it yet. */
+export const ensureProfile = (db: Db, companyId: string) =>
+  db.companyProfile.createMany({ data: [{ companyId }], skipDuplicates: true });
+
 /** Refuses a day in a closed period, and keeps the period from being closed until the posting is done. */
 export async function assertOpen(db: Db, companyId: string, date: string) {
-  const [profile] = await db.$queryRaw<{ closed: Date | null }[]>`
+  const lock = () => db.$queryRaw<{ closed: Date | null }[]>`
     SELECT books_closed_through AS closed FROM erp.company_profiles
     WHERE company_id = ${companyId}::uuid FOR SHARE`;
+  let [profile] = await lock();
+  if (!profile) {
+    // Without a row there is nothing to hold, and the posting would slip into a period that is
+    // being closed at this moment.
+    await ensureProfile(db, companyId);
+    [profile] = await lock();
+  }
   if (profile?.closed && date <= fromDate(profile.closed)) {
     throw new AppError(409, "PERIOD_CLOSED", "This date is in a closed period");
   }

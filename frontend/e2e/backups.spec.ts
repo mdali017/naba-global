@@ -6,6 +6,12 @@ import { sessionFile } from "./users";
 const section = (page: Page, title: string) =>
   page.locator("section").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
 
+/**
+ * Backups and restores go on after the answer. The test database takes one connection at a time, so
+ * the page that follows them waits in line with everything else.
+ */
+const inBackground = { timeout: 20_000 };
+
 test.describe("a company of its own", () => {
   test.use({ storageState: sessionFile("platform"), viewport: { width: 1280, height: 900 } });
 
@@ -26,7 +32,7 @@ test.describe("a company of its own", () => {
     await expect(page.getByText("No backup").or(page.getByText("Nothing to show yet"))).toBeVisible();
     await page.getByRole("button", { name: "Make a backup now" }).click();
     const backup = rowOf(page, "Second Owner").first();
-    await expect(backup).toContainText("Complete");
+    await expect(backup).toContainText("Complete", inBackground);
     const wrong = await newDealer(page, { openingBalance: "99999" });
 
     await backup.getByRole("link").click();
@@ -51,10 +57,12 @@ test.describe("a company of its own", () => {
     await expect(asked).toContainText("A wrong import this morning");
     await expect(platform.getByRole("main")).not.toContainText("99,999");
     await proof(platform, "backups/03-platform-decides");
+    await platform.goto("/platform/restores");
     await asked.getByRole("button", { name: "Approve" }).click();
     await platform.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
-    await platform.goto("/platform/restores");
-    await expect(asked).toContainText("Copy is ready");
+    // The page follows it by itself.
+    await expect(platform.getByRole("dialog")).toBeHidden();
+    await expect(asked).toContainText("Copy is ready", inBackground);
     await expect(asked).toContainText("every total is the same");
     await proof(platform, "backups/04-copy-is-ready");
 

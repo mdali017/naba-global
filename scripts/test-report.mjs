@@ -4,6 +4,9 @@
  *   node scripts/test-report.mjs phase-1
  *   node scripts/test-report.mjs phase-2 purchase inventory   (only these parts get screenshots)
  *
+ * With TEST_DATABASE_URL (see backend/src/testing/global-setup.ts) the tests about many people at
+ * the same moment run too. Without it they are listed as not run.
+ *
  * Writes test-reports/<phase>/all-tests.md and test-reports/<phase>/screenshots/. Not in git.
  */
 import { execSync, spawn } from "node:child_process";
@@ -80,6 +83,7 @@ const fromVitest = (file) =>
       file: relative(root, suite.name).replaceAll("\\", "/"),
       name: [...test.ancestorTitles, test.title].join(" › "),
       ok: test.status === "passed",
+      skipped: test.status !== "passed" && test.status !== "failed",
       ms: test.duration ?? 0,
     })),
   );
@@ -104,7 +108,7 @@ const groups = [
   ["ব্রাউজার (আসল Chrome-এ)", once([1, 2].flatMap((half) => fromPlaywright(read(`browser-${half}.json`).suites)))],
 ];
 
-const mark = (ok) => (ok ? "✅ পাস" : "❌ ফেল");
+const mark = (ok, skipped = false) => (skipped ? "➖ চালানো হয়নি" : ok ? "✅ পাস" : "❌ ফেল");
 const cell = (text) => text.replaceAll("|", "\\|").replaceAll("<", "&lt;").replace(/\s+/g, " ");
 const table = (heads, rows) =>
   [heads, heads.map(() => "---"), ...rows].map((row) => `| ${row.join(" | ")} |`).join("\n");
@@ -115,18 +119,22 @@ const now = new Intl.DateTimeFormat("bn-BD", {
   timeStyle: "short",
   timeZone: "Asia/Dhaka",
 }).format(new Date());
+const database = process.env.TEST_DATABASE_URL
+  ? "Backend: এই কম্পিউটারের অস্থায়ী আসল Postgres, ব্রাউজার: অস্থায়ী টেস্ট ডেটাবেস"
+  : "অস্থায়ী টেস্ট ডেটাবেস";
 const changed = git("status --porcelain") ? " + এখনো commit না করা বদল" : "";
 
 const lines = [
   `# সব টেস্টের ফল: ${phase}`,
-  `- **চালানো হয়েছে:** ${now}\n- **কোড:** \`${git("rev-parse --short HEAD")}\`${changed}\n- **ডেটাবেস:** অস্থায়ী টেস্ট ডেটাবেস, আসল Supabase নয়`,
+  `- **চালানো হয়েছে:** ${now}\n- **কোড:** \`${git("rev-parse --short HEAD")}\`${changed}\n- **ডেটাবেস:** ${database}। আসল Supabase নয়`,
   "এই ফাইল `node scripts/test-report.mjs` নিজে তৈরি করে। টেস্টের নাম কোডে যেমন আছে তেমনই ইংরেজিতে রাখা।",
   "## সারাংশ",
   table(
-    ["ধরন", "মোট", "পাস", "ফেল"],
+    ["ধরন", "মোট", "পাস", "ফেল", "চালানো হয়নি"],
     groups.map(([title, tests]) => {
       const passed = tests.filter((test) => test.ok).length;
-      return [title, tests.length, passed, tests.length - passed];
+      const skipped = tests.filter((test) => test.skipped).length;
+      return [title, tests.length, passed, tests.length - passed - skipped, skipped];
     }),
   ),
   table(
@@ -142,7 +150,7 @@ for (const [title, tests] of groups) {
       `### \`${file}\``,
       table(
         ["টেস্ট", "ফল", "সময়"],
-        rows.map((test) => [cell(test.name), mark(test.ok), `${(test.ms / 1000).toFixed(1)} s`]),
+        rows.map((test) => [cell(test.name), mark(test.ok, test.skipped), `${(test.ms / 1000).toFixed(1)} s`]),
       ),
     );
   }
@@ -154,5 +162,5 @@ for (const [title, tests] of groups) {
 }
 for (const check of checks) console.log(`${check.ok ? "ok  " : "FAIL"} ${check.name} (${check.seconds}s)`);
 // A run without results is a failure too, never an empty success.
-const complete = groups.every(([, tests]) => tests.length > 0 && tests.every((test) => test.ok));
+const complete = groups.every(([, tests]) => tests.length > 0 && tests.every((test) => test.ok || test.skipped));
 process.exitCode = complete && checks.every((check) => check.ok) ? 0 : 1;

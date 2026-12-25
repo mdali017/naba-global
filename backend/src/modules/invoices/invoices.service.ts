@@ -118,7 +118,8 @@ async function settlements(companyId: string, invoiceId: string) {
   const rows = await prisma.dealerAllocation.findMany({
     where: { companyId, target: "INVOICE", targetId: invoiceId, voidedAt: null },
     select: { id: true, source: true, sourceId: true, amount: true, date: true },
-    orderBy: { createdAt: "asc" },
+    // What was settled at the same moment stays in the order in which it was settled.
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
   const idsOf = (source: string) => ({
     companyId,
