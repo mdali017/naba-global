@@ -6,6 +6,7 @@ import { pageMeta, toSkipTake } from "../../lib/pagination.js";
 import { prisma } from "../../lib/prisma.js";
 import { averageCost } from "../../services/stock.service.js";
 import type { AuthContext } from "../auth/auth.repository.js";
+import { dealerScope } from "../dealers/dealers.repository.js";
 import { getProduct, visibleTypes } from "../products/products.service.js";
 import type { ListStockQuery, StockCardQuery } from "./inventory.schema.js";
 
@@ -111,6 +112,29 @@ type CardRow = {
   total: number;
 };
 
+/** Deliveries and returns of dealers that someone may not see. Only their numbers count on the card. */
+async function findHiddenSources(auth: AuthContext, rows: CardRow[]) {
+  const { companyId } = auth;
+  const idsOf = (type: string) =>
+    rows.filter((row) => row.sourceType === type).map((row) => row.sourceId);
+  const [challans, notes] = [idsOf("challan"), idsOf("creditNote")];
+  if (!auth.assignedOnly || challans.length + notes.length === 0) return new Set<string>();
+  const dealer = dealerScope(auth);
+  const seen = [
+    ...(await prisma.delivery.findMany({
+      where: { companyId, id: { in: challans }, order: { dealer } },
+      select: { id: true },
+    })),
+    ...(await prisma.salesReturn.findMany({
+      where: { companyId, id: { in: notes }, dealer },
+      select: { id: true },
+    })),
+  ];
+  const hidden = new Set([...challans, ...notes]);
+  for (const { id } of seen) hidden.delete(id);
+  return hidden;
+}
+
 /** Every movement of one item with the stock after it, and what there was before and after the period. */
 export async function getStockCard(auth: AuthContext, itemId: string, query: StockCardQuery) {
   const product = await getProduct(auth, itemId);
@@ -147,6 +171,7 @@ export async function getStockCard(auth: AuthContext, itemId: string, query: Sto
     FROM erp.stock_movements
     WHERE company_id = ${companyId}::uuid AND item_id = ${itemId}::uuid`;
 
+  const hidden = await findHiddenSources(auth, rows);
   const withCost = seesCost(auth);
   const { opening, openingValue, stockIn, stockOut, closingValue } = sums!;
   const { id, sku, name, unit, minStock, stock } = product;
@@ -163,6 +188,7 @@ export async function getStockCard(auth: AuthContext, itemId: string, query: Sto
       }),
       movements: rows.map(({ total, date, quantity, value, balance, balanceValue, ...row }) => ({
         ...row,
+        ...(hidden.has(row.sourceId) && { sourceId: null, sourceNumber: null }),
         date: fromDate(date),
         quantity: quantityText(quantity),
         balance: quantityText(balance),

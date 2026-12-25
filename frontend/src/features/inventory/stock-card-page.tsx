@@ -136,7 +136,7 @@ function Movements({ card }: { card: StockCard }) {
 
   function sourceOf({ sourceType, sourceId, sourceNumber }: Movement) {
     const source = sources[sourceType];
-    if (!source || !permissions.includes(source.permission)) return sourceNumber ?? "–";
+    if (!source || !sourceId || !permissions.includes(source.permission)) return sourceNumber ?? "–";
     return <TextLink href={`${source.path}/${sourceId}`}>{sourceNumber}</TextLink>;
   }
   const signed = (value: AmountText) =>

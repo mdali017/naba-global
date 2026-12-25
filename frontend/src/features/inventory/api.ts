@@ -47,7 +47,8 @@ export type Movement = {
   date: string;
   kind: string;
   sourceType: string;
-  sourceId: string;
+  /** Null when it belongs to a dealer of someone else. */
+  sourceId: string | null;
   sourceNumber: string | null;
   isReversal: boolean;
   quantity: AmountText;

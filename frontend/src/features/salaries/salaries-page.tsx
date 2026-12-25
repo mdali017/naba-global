@@ -71,7 +71,12 @@ export function SalariesPage() {
             align: "end",
             cell: (row) => format.money(row.toPay),
           },
-          { key: "open", header: t("open"), align: "end", cell: (row) => format.money(row.open) },
+          {
+            key: "open",
+            header: t("open"),
+            align: "end",
+            cell: (row) => (row.status === "POSTED" ? format.money(row.open) : "–"),
+          },
         ]}
         hrefOf={(row) => `/salary-payments/${row.id}`}
         filterNames={["employeeId", "month"]}

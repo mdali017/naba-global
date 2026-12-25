@@ -132,6 +132,7 @@ function Salary({ salary }: { salary: SalaryDetail }) {
   const suppliersT = useTranslations("SupplierPayments");
   const usersT = useTranslations("Users");
   const format = useFormatters();
+  const isPosted = salary.status === "POSTED";
 
   return (
     <div className="space-y-4">
@@ -144,8 +145,9 @@ function Salary({ salary }: { salary: SalaryDetail }) {
             [t("deduction"), format.money(salary.deduction)],
             [t("advanceUsed"), format.money(salary.advanceUsed)],
             [t("toPay"), format.money(salary.toPay)],
-            [t("paid"), format.money(salary.paid)],
-            [t("open"), format.money(salary.open)],
+            // A draft is not owed yet. Zeros would look as if it was paid.
+            [t("paid"), isPosted ? format.money(salary.paid) : "–"],
+            [t("open"), isPosted ? format.money(salary.open) : "–"],
             [documentT("note"), salary.note],
           ]}
         />

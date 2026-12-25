@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
-import { newDealer, newItem, sold } from "./helpers";
+import { pagesOfDocuments } from "./documents";
+import { newDealer, newItem, onboard, sold, unique } from "./helpers";
+import { baseURL } from "../playwright.config";
 import { proof } from "./proof";
 import { type Role, sessionFile } from "./users";
 
@@ -157,6 +159,34 @@ const findSmallTargets = (page: Page) =>
       .map((item) => item.outerHTML.slice(0, 120)),
   );
 
+/** Waits until the page has everything, and then looks at it on every width. */
+async function expectToFit(page: Page, name: string, picture?: string) {
+  await expect(page.getByRole("heading", { level: 1 }), name).toBeVisible();
+  // The loading state has text for screen readers. An empty status line of a form has not.
+  await expect(page.getByRole("status").locator(".sr-only"), name).toHaveCount(0);
+  if (picture) await proof(page, picture);
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await findOverflow(page), `${name} at ${width}px`).toEqual([]);
+    const scrollsSideways = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(scrollsSideways, `${name} at ${width}px`).toBe(false);
+    if (width < 768) expect(await findSmallTargets(page), `${name} at ${width}px`).toEqual([]);
+  }
+  if (picture) await proof(page, `${picture}-wide`);
+}
+
+/** Mistakes that the browser reports while a page is open. */
+function collectErrors(page: Page) {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(`${page.url()}: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => errors.push(`${page.url()}: ${error.message}`));
+  return errors;
+}
+
 for (const { path, as, firstOf, after = "" } of pages) {
   // Some pages look different for every role.
   const name = path + after + (as && as !== "admin" ? ` as ${as}` : "");
@@ -165,38 +195,63 @@ for (const { path, as, firstOf, after = "" } of pages) {
 
     for (const { locale, theme } of looks) {
       test(`fits every screen in ${locale}, ${theme}`, async ({ page, baseURL }) => {
-        const errors: string[] = [];
-        page.on("console", (message) => {
-          if (message.type() === "error") errors.push(message.text());
-        });
-        page.on("pageerror", (error) => errors.push(error.message));
-
+        const errors = collectErrors(page);
         await page.context().addCookies([{ name: "naba_theme", value: theme, url: baseURL! }]);
         const list = firstOf && (await page.request.get(`/api/v1${firstOf}?order=asc`));
         const id = list ? (await list.json()).data[0].id : "";
         await open(page, path + id + after, widths[0]!, locale);
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-        // The loading state has text for screen readers. An empty status line of a form has not.
-        await expect(page.getByRole("status").locator(".sr-only")).toHaveCount(0);
-
-        const picture = name.replaceAll(/[^\w-]+/g, "-");
-        if (theme === "dark") await proof(page, `phone/pages${picture}`);
-        for (const width of widths) {
-          await page.setViewportSize({ width, height: 800 });
-          expect(await findOverflow(page), `${width}px`).toEqual([]);
-          const scrollsSideways = await page.evaluate(
-            () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-          );
-          expect(scrollsSideways, `${width}px`).toBe(false);
-          if (width < 768) expect(await findSmallTargets(page), `${width}px`).toEqual([]);
-        }
+        const picture = `phone/pages${name.replaceAll(/[^\w-]+/g, "-")}`;
+        await expectToFit(page, name, theme === "dark" ? picture : undefined);
         expect(errors).toEqual([]);
       });
     }
   });
 }
+
+test.describe("every kind of document", () => {
+  test.use({ storageState: sessionFile("platform") });
+
+  for (const { locale, theme } of looks) {
+    test(`fits every screen, shown and in its form, in ${locale}, ${theme}`, async ({ page: platform, browser }) => {
+      // One company with everything in it, and more than thirty pages.
+      test.setTimeout(240_000);
+      const page = await onboard(platform, browser, unique("Documents Company"));
+      const paths = await pagesOfDocuments(page);
+      const errors = collectErrors(page);
+      await page.context().addCookies([{ name: "naba_theme", value: theme, url: baseURL }]);
+      for (const path of paths) {
+        const name = path.replaceAll(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "id");
+        await open(page, path, widths[0]!, locale);
+        await expect(page.locator("html"), name).toHaveAttribute("data-theme", theme);
+        const picture = `documents/${locale}${name.replaceAll(/[^\w-]+/g, "-")}`;
+        await expectToFit(page, name, picture);
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+test.describe("every report", () => {
+  test.use({ storageState: sessionFile("admin") });
+
+  for (const { locale, theme } of looks) {
+    test(`fits every screen in ${locale}, ${theme}`, async ({ page }) => {
+      test.setTimeout(180_000);
+      const errors = collectErrors(page);
+      await page.context().addCookies([{ name: "naba_theme", value: theme, url: baseURL }]);
+      const { data } = await (await page.request.get("/api/v1/reports")).json();
+      const keys: string[] = data.flatMap(({ reports }: { reports: { key: string }[] }) => reports.map(({ key }) => key));
+      expect(keys.length).toBeGreaterThan(20);
+      for (const key of keys) {
+        await open(page, `/reports/${key}`, widths[0]!, locale);
+        await expectToFit(page, key, `documents/${locale}-reports-${key}`);
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+});
 
 test.describe("large amounts", () => {
   test.use({ storageState: sessionFile("admin") });
