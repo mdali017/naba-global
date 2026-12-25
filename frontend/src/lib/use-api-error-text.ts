@@ -7,7 +7,16 @@ import { useFormatters } from "./use-formatters";
 type KnownCode = keyof typeof en.ApiErrors;
 
 /** Every detail a text can mention, so none is missing when the API leaves one out. */
-const noDetails = { difference: "–", item: "–", available: "–", remaining: "–", lastMovement: "–", open: "–" };
+const noDetails = {
+  difference: "–",
+  item: "–",
+  available: "–",
+  remaining: "–",
+  lastMovement: "–",
+  open: "–",
+  rows: "–",
+  max: "–",
+};
 
 export function useApiErrorText() {
   const t = useTranslations("ApiErrors");

@@ -103,7 +103,8 @@
     "noAccessText": "Ask your company admin if you need it for your work."
   },
   "Table": {
-    "empty": "Nothing to show yet"
+    "empty": "Nothing to show yet",
+    "total": "Total"
   },
   "Errors": {
     "notFoundTitle": "Page not found",
@@ -187,7 +188,8 @@
     "BIN_MISSING": "Enter the BIN of your company under Settings first.",
     "NOT_BALANCED": "Debit and credit have to be the same. They differ by {difference}.",
     "BOOKS_DISAGREE": "The books do not agree with the lists below, so nothing was closed.",
-    "SALARY_EXISTS": "This employee already has a salary for that month."
+    "SALARY_EXISTS": "This employee already has a salary for that month.",
+    "REPORT_TOO_LARGE": "This report has {rows} rows, and only {max} fit at once. Choose fewer days, a filter, or Excel instead of PDF."
   },
   "Common": {
     "save": "Save",
@@ -1893,5 +1895,14 @@
     "kind": "For",
     "salaryOf": "Salary of {month}",
     "reversePaymentText": "The money is booked back, and the salary is open again."
+  },
+  "Reports": {
+    "none": "There is no report you may open yet.",
+    "all": "All reports",
+    "by": "Group by",
+    "order": "Order",
+    "ascending": "Smallest or earliest first",
+    "descending": "Largest or latest first",
+    "searchHint": "Name or number"
   }
 }

@@ -374,6 +374,17 @@ export async function approveReturn(auth: AuthContext, id: string, meta: Request
       });
     }
     await postJournals(tx, auth, journals);
+    // Kept per line, so reports can take a return off the sales of its item.
+    for (const [index, line] of lines.entries()) {
+      await tx.salesReturnLine.update({
+        where: { id: entry.lines[index]!.id, companyId },
+        data: {
+          netAmount: moneyText(line.net),
+          taxAmount: moneyText(line.tax),
+          costAmount: moneyText(line.cost),
+        },
+      });
+    }
     await tx.salesReturn.update({
       where: { companyId_id: { companyId, id } },
       data: {

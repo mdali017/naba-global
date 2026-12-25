@@ -58,6 +58,7 @@ export type ErrorCode =
   | "SALARY_EXISTS"
   | "NOT_BALANCED"
   | "BOOKS_DISAGREE"
+  | "REPORT_TOO_LARGE"
   | "INTERNAL_ERROR";
 
 export class AppError extends Error {

@@ -12,6 +12,12 @@ export function formatsFor(language: Language) {
   const quantity = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 });
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
   const time = new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone: "Asia/Dhaka" });
+  const month = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" });
+  const moment = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Dhaka",
+  });
   // Decimal text is formatted as it is, without going through a JavaScript number.
   const text = (value: string) => value as `${number}`;
   return {
@@ -21,6 +27,10 @@ export function formatsFor(language: Language) {
     percent: (value: string) => `${quantity.format(text(value))}%`,
     count: (value: number) => quantity.format(value),
     day: (value: string) => date.format(new Date(`${value}T00:00:00Z`)),
+    /** The month of a day such as 2026-12-01. */
+    month: (value: string) => month.format(new Date(`${value.slice(0, 10)}T00:00:00Z`)),
+    /** A moment in time, on the clock of Bangladesh. */
+    moment: (value: string) => moment.format(new Date(value)),
     time: (value: Date) => time.format(value),
   };
 }

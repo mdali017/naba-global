@@ -75,6 +75,17 @@ const pages: TestPage[] = [
     "/salary-payments/new",
     "/salary-payments/payments",
     "/salary-payments/payments/new",
+    "/reports",
+    "/reports/sales",
+    "/reports/sales?by=item",
+    "/reports/invoices",
+    "/reports/dues",
+    "/reports/collections",
+    "/reports/stock",
+    "/reports/profit-loss",
+    "/reports/trial-balance",
+    "/reports/cash-book",
+    "/reports/audit",
   ].map((path) => ({ path, as: "admin" as const })),
   ...[
     "/purchase-orders",
@@ -118,8 +129,8 @@ const findOverflow = (page: Page) =>
     const screen = document.documentElement.clientWidth;
     return [...document.querySelectorAll("body *")]
       .filter((element) => element.checkVisibility() && !element.closest(".sr-only, svg"))
-      // Tabs may scroll inside their own row, the page itself may not.
-      .filter((element) => !element.parentElement?.closest("nav.overflow-x-auto"))
+      // Tabs and tables with many columns may scroll in their own box, the page itself may not.
+      .filter((element) => !element.parentElement?.closest(".overflow-x-auto"))
       .filter((element) => {
         const box = element.getBoundingClientRect();
         return box.width > 1 && (box.right > screen + 1 || box.left < -1);
@@ -197,6 +208,9 @@ test.describe("large amounts", () => {
       `/payments/dues?search=${name}`,
       `/payments/dues?view=ages&search=${name}`,
       `/payments/dues/${dealer.id}/statement`,
+      `/reports/sales?by=dealer&dealerId=${dealer.id}`,
+      `/reports/invoices?dealerId=${dealer.id}`,
+      `/reports/dues?dealerId=${dealer.id}`,
     ]) {
       await open(page, path, 320);
       await expect(page.getByRole("table").first()).toBeVisible();

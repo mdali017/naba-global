@@ -1,5 +1,14 @@
 /** Where the document behind a journal or movement can be opened, and who may. */
-export const documentLinks: Record<string, { path: string; permission: string } | undefined> = {
+export const documentLinks: Record<
+  string,
+  | {
+      path: string;
+      permission: string;
+      /** What comes after the id. */
+      after?: string;
+    }
+  | undefined
+> = {
   voucher: { path: "/accounts", permission: "accounts.view" },
   salary: { path: "/salary-payments", permission: "salaryPayments.view" },
   salaryPayment: { path: "/salary-payments/payments", permission: "salaryPayments.view" },
@@ -17,4 +26,11 @@ export const documentLinks: Record<string, { path: string; permission: string } 
   commission: { path: "/pricing-rules/commissions", permission: "pricingRules.view" },
   dealer: { path: "/dealers", permission: "dealers.view" },
   supplier: { path: "/suppliers", permission: "suppliers.view" },
+  purchaseOrder: { path: "/purchase-orders", permission: "purchaseOrders.view" },
+  employee: { path: "/employees", permission: "employees.view" },
+  /** The stock card of an item. */
+  item: { path: "/inventory", permission: "inventory.view" },
+  /** The id is that of the dealer. */
+  dealerDues: { path: "/payments/dues", permission: "payments.view" },
+  dealerStatement: { path: "/payments/dues", permission: "payments.view", after: "/statement" },
 };

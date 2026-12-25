@@ -118,7 +118,7 @@ test.describe("company admin", () => {
     await page.getByRole("button", { name: "Save" }).click();
     await act(page, "Confirm refund");
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("alert")).toContainText("only 200 with us");
+    await expect(dialog.getByRole("alert")).toContainText("Only 200 of the advance is left");
     await dialog.getByRole("button", { name: "Back" }).click();
     await page.getByRole("link", { name: "Edit" }).click();
     await page.getByLabel("Amount").fill("200");

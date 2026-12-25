@@ -4,6 +4,7 @@ import { AppError } from "../../lib/errors.js";
 import { Decimal, moneyText, sum } from "../../lib/money.js";
 import { pageMeta, toSkipTake } from "../../lib/pagination.js";
 import { prisma } from "../../lib/prisma.js";
+import { ageing } from "../../services/ageing.js";
 import { auditChange, type RequestMeta } from "../../services/audit.service.js";
 import { applyAdvances, findCredits, findDebts } from "../../services/dealer-credit.service.js";
 import type { AuthContext } from "../auth/auth.repository.js";
@@ -19,19 +20,9 @@ type Buckets = Record<(typeof buckets)[number], string>;
 type Ageing = Buckets & { dealerId: string; due: string; overdue: string };
 
 const ageingOf = (companyId: string) => prisma.$queryRaw<Ageing[]>`
-  WITH aged AS (
-    SELECT dealer_id, open, ${today()}::date - due_date AS late
-    FROM erp.dealer_debts WHERE company_id = ${companyId}::uuid AND open > 0
-  )
-  SELECT dealer_id::text AS "dealerId",
-    SUM(open)::text AS due,
-    COALESCE(SUM(open) FILTER (WHERE late > 0), 0)::text AS overdue,
-    COALESCE(SUM(open) FILTER (WHERE late <= 0), 0)::text AS current,
-    COALESCE(SUM(open) FILTER (WHERE late BETWEEN 1 AND 30), 0)::text AS "days30",
-    COALESCE(SUM(open) FILTER (WHERE late BETWEEN 31 AND 60), 0)::text AS "days60",
-    COALESCE(SUM(open) FILTER (WHERE late BETWEEN 61 AND 90), 0)::text AS "days90",
-    COALESCE(SUM(open) FILTER (WHERE late > 90), 0)::text AS older
-  FROM aged GROUP BY dealer_id`;
+  SELECT party_id::text AS "dealerId", due::text, overdue::text, current::text, days30::text,
+    days60::text, days90::text, older::text
+  FROM (${ageing(companyId, "dealer")}) ages`;
 
 const advancesOf = (companyId: string) => prisma.$queryRaw<{ dealerId: string; open: string }[]>`
   SELECT dealer_id::text AS "dealerId", SUM(open)::text AS open

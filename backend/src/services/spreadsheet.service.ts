@@ -9,11 +9,17 @@ export type SheetColumn<Row> = {
   header: Text;
   width?: number;
   /** Amounts and quantities, given as decimal text, become real numbers in Excel. */
-  format?: "money" | "quantity" | "cost";
+  format?: keyof typeof numberFormats;
   value: (row: Row) => string | null | undefined;
 };
 
-const numberFormats = { money: "#,##0.00", quantity: "#,##0.####", cost: "#,##0.00####" };
+const numberFormats = {
+  money: "#,##0.00",
+  quantity: "#,##0.####",
+  cost: "#,##0.00####",
+  count: "#,##0",
+  percent: "0.##",
+};
 
 /** Text that looks like a formula could run commands when someone opens the file. */
 const safeText = (text: string) => (/^[=+\-@\t\r]/.test(text) ? `'${text}` : text);
@@ -23,12 +29,16 @@ type Export<Row> = {
   company: string;
   title: Text;
   language: Language;
+  /** More lines below the title, such as the days and filters of a report. */
+  details?: string[];
   columns: SheetColumn<Row>[];
   rows: Row[];
+  /** Sums, as a last row. */
+  totals?: Row;
 };
 
 export async function buildWorkbook<Row>(input: Export<Row>) {
-  const { company, title, language, columns, rows } = input;
+  const { company, title, language, details = [], columns, rows, totals } = input;
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet(title[language].slice(0, 31));
   const madeAt = new Intl.DateTimeFormat(language === "bn" ? "bn-BD" : "en-IN", {
@@ -39,10 +49,11 @@ export async function buildWorkbook<Row>(input: Export<Row>) {
 
   sheet.addRow([safeText(company)]).font = { bold: true, size: 14 };
   sheet.addRow([title[language]]).font = { bold: true };
+  for (const line of details) sheet.addRow([safeText(line)]);
   sheet.addRow([madeAt]);
   sheet.addRow([]);
   sheet.addRow(columns.map((column) => column.header[language])).font = { bold: true };
-  for (const row of rows) {
+  const addValues = (row: Row) =>
     sheet.addRow(
       columns.map((column) => {
         const value = column.value(row);
@@ -50,13 +61,14 @@ export async function buildWorkbook<Row>(input: Export<Row>) {
         return column.format ? Number(value) : safeText(value);
       }),
     );
-  }
+  for (const row of rows) addValues(row);
+  if (totals) addValues(totals).font = { bold: true };
   columns.forEach((column, index) => {
     const target = sheet.getColumn(index + 1);
     target.width = column.width ?? 18;
     if (column.format) target.numFmt = numberFormats[column.format];
   });
-  sheet.views = [{ state: "frozen", ySplit: 5 }];
+  sheet.views = [{ state: "frozen", ySplit: 5 + details.length }];
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 
