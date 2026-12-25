@@ -61,7 +61,27 @@ export async function listCompanies(query: ListCompaniesQuery) {
     }),
     prisma.company.count({ where }),
   ]);
-  return { data: rows.map(present), meta: pageMeta(query, total) };
+  const copies = await copiesAmong(rows.map((row) => row.id));
+  const data = rows.map((row) => ({ ...present(row), copyOf: copies.get(row.id) ?? null }));
+  return { data, meta: pageMeta(query, total) };
+}
+
+/** Companies that came out of a backup, with the time of that backup and what they are a copy of. */
+async function copiesAmong(ids: string[]) {
+  const rows = await prisma.restoreRequest.findMany({
+    where: { targetCompanyId: { in: ids } },
+    select: {
+      targetCompanyId: true,
+      company: { select: { id: true, name: true, status: true } },
+      backup: { select: { startedAt: true } },
+    },
+  });
+  return new Map(
+    rows.map(({ targetCompanyId, company, backup }) => [
+      targetCompanyId!,
+      { ...company, takenAt: backup.startedAt },
+    ]),
+  );
 }
 
 export async function getCompany(id: string) {
@@ -89,6 +109,7 @@ export async function getCompany(id: string) {
   const { memberships, supportGrants, ...company } = row;
   return {
     ...present(company),
+    copyOf: (await copiesAmong([id])).get(id) ?? null,
     admins: memberships.map(({ isActive, user }) => ({
       name: user.name,
       email: user.email,
@@ -164,6 +185,28 @@ export async function updateCompany(
   });
 }
 
+/**
+ * Someone who signs in ends up in one company. With a restored copy next to its original, both
+ * active, nobody would know in which one they work.
+ */
+async function assertUsersAreFree(db: Db, id: string) {
+  const other = await db.company.findFirst({
+    where: {
+      id: { not: id },
+      status: "ACTIVE",
+      memberships: {
+        some: { isActive: true, user: { memberships: { some: { companyId: id, isActive: true } } } },
+      },
+    },
+    select: { name: true },
+  });
+  if (other) {
+    throw new AppError(409, "USERS_ELSEWHERE", "Its users work in another active company", {
+      company: other.name,
+    });
+  }
+}
+
 /** A suspended company keeps all its records, but nobody can sign in. */
 export async function setStatus(
   actor: PlatformContext,
@@ -173,6 +216,7 @@ export async function setStatus(
   meta: RequestMeta,
 ) {
   await prisma.$transaction(async (tx) => {
+    if (status === "ACTIVE") await assertUsersAreFree(tx, id);
     const { count } = await tx.company.updateMany({ where: { id }, data: { status } });
     if (count === 0) throw notFound();
     if (status === "SUSPENDED") await tx.session.deleteMany({ where: { companyId: id } });
@@ -366,10 +410,20 @@ export async function getHealth() {
   const started = performance.now();
   await prisma.$queryRaw`SELECT 1`;
   const databaseMs = Math.round(performance.now() - started);
-  const [active, suspended, users] = await Promise.all([
+  const twoDays = new Date(Date.now() - 48 * 60 * 60_000);
+  const [active, suspended, users, withoutBackup] = await Promise.all([
     prisma.company.count({ where: { status: "ACTIVE" } }),
     prisma.company.count({ where: { status: "SUSPENDED" } }),
     prisma.membership.count({ where: { isActive: true } }),
+    // A company of today has its first one tonight.
+    prisma.company.count({
+      where: {
+        status: "ACTIVE",
+        createdAt: { lt: twoDays },
+        backups: { none: { status: "DONE", startedAt: { gte: twoDays } } },
+      },
+    }),
   ]);
-  return { databaseMs, upMinutes: Math.floor(process.uptime() / 60), active, suspended, users };
+  const upMinutes = Math.floor(process.uptime() / 60);
+  return { databaseMs, upMinutes, active, suspended, users, withoutBackup };
 }

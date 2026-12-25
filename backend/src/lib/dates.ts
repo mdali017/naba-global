@@ -17,3 +17,7 @@ export const startOfDay = (date: string) => new Date(`${date}T00:00:00.000${offs
 
 /** First moment after that day, for "before" comparisons. */
 export const endOfDay = (date: string) => new Date(startOfDay(date).getTime() + day);
+
+/** A moment on the clock of Bangladesh, such as 2026-12-31 02:05, for texts that are stored. */
+export const momentText = (moment: Date) =>
+  new Date(moment.getTime() + 6 * 60 * 60_000).toISOString().slice(0, 16).replace("T", " ");

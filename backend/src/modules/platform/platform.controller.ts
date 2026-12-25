@@ -6,10 +6,12 @@ import type {
   InviteInput,
   ListActivityQuery,
   ListCompaniesQuery,
+  ListRestoresQuery,
   NewCompanyInput,
   PlanInput,
 } from "./platform.schema.js";
 import * as service from "./platform.service.js";
+import * as restores from "./restores.service.js";
 
 type WithBody<Body> = RequestHandler<Record<string, string>, unknown, Body>;
 type ById<Body = unknown> = RequestHandler<{ id: string }, unknown, Body>;
@@ -79,6 +81,21 @@ export const deletePlan: ById = async (req, res) => {
 
 export const listActivity: RequestHandler = async (req, res) => {
   res.json(await service.listActivity(req.query as unknown as ListActivityQuery));
+};
+
+export const listRestores: RequestHandler = async (req, res) => {
+  res.json(await restores.listRestores(req.query as unknown as ListRestoresQuery));
+};
+
+export const approveRestore: ById = async (req, res) => {
+  await restores.approveRestore(currentPlatform(req), req.params.id, requestMeta(req));
+  res.status(202).end();
+};
+
+export const rejectRestore: ById<{ reason: string }> = async (req, res) => {
+  const { id } = req.params;
+  await restores.rejectRestore(currentPlatform(req), id, req.body.reason, requestMeta(req));
+  res.status(204).end();
 };
 
 export const getHealth: RequestHandler = async (_req, res) => {

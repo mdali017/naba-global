@@ -8,12 +8,13 @@ import { ListPanel } from "@/components/shared/list-panel";
 import { OpenLink } from "@/components/shared/open-link";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
+import { TwoLines } from "@/components/shared/two-lines";
 import { ButtonLink } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/select-field";
 import { useFormatters } from "@/lib/use-formatters";
 import { useListParams } from "@/lib/use-list-params";
 import { type Company, useCompanies, useHealth } from "./api";
-import { AccessBadge, StatusBadge } from "./company-badges";
+import { AccessBadge, CopyBadge, StatusBadge } from "./company-badges";
 
 export function CompaniesPage() {
   const t = useTranslations("Platform");
@@ -34,7 +35,13 @@ export function CompaniesPage() {
   };
 
   const columns: Column<Company>[] = [
-    { key: "name", header: t("name"), cell: (row) => row.name },
+    {
+      key: "name",
+      header: t("name"),
+      cell: (row) => (
+        <TwoLines first={row.name} second={row.copyOf && <CopyBadge copyOf={row.copyOf} />} />
+      ),
+    },
     { key: "plan", header: t("plan"), cell: (row) => row.plan?.name ?? "–" },
     { key: "users", header: t("users"), cell: usersOf },
     {
@@ -65,10 +72,11 @@ export function CompaniesPage() {
         }
       />
       {health && (
-        <div className="mb-4 grid grid-cols-1 gap-4 min-[22.5rem]:grid-cols-2 xl:grid-cols-4">
+        <div className="mb-4 grid grid-cols-1 gap-4 min-[22.5rem]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <StatCard label={t("active")} value={format.number(health.active)} />
           <StatCard label={t("suspended")} value={format.number(health.suspended)} />
           <StatCard label={t("allUsers")} value={format.number(health.users)} />
+          <StatCard label={t("withoutBackup")} value={format.number(health.withoutBackup)} />
           <StatCard
             label={t("database")}
             value={t("ms", { count: format.number(health.databaseMs) })}

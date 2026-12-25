@@ -9,6 +9,7 @@ import {
   inviteSchema,
   listActivitySchema,
   listCompaniesSchema,
+  listRestoresSchema,
   newCompanySchema,
   planSchema,
   statusSchema,
@@ -46,3 +47,7 @@ platformRoutes.post(
 );
 platformRoutes.post("/companies/:id/support", validateId, controller.openSupport);
 platformRoutes.post("/support/close", controller.closeSupport);
+
+platformRoutes.get("/restores", validateQuery(listRestoresSchema), controller.listRestores);
+platformRoutes.post("/restores/:id/approve", validateId, controller.approveRestore);
+platformRoutes.post("/restores/:id/reject", validateId, reason, controller.rejectRestore);

@@ -31,7 +31,7 @@ import {
   useSaveCompany,
   useSetStatus,
 } from "./api";
-import { AccessBadge, StatusBadge } from "./company-badges";
+import { AccessBadge, CopyBadge, StatusBadge } from "./company-badges";
 
 function TermsFields({ company, plans }: { company?: CompanyDetail; plans: Plan[] }) {
   const t = useTranslations("Platform");
@@ -150,6 +150,7 @@ export function CompanyPage({ id }: { id: string }) {
             <>
               <StatusBadge status={company.data.status} />
               <AccessBadge access={company.data.access} />
+              <CopyBadge copyOf={company.data.copyOf} />
             </>
           )
         }

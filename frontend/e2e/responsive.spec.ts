@@ -30,6 +30,7 @@ const pages: TestPage[] = [
     "/settings/money-accounts",
     "/settings/modules",
     "/settings/support",
+    "/settings/backups",
     "/audit-log",
     "/products",
     "/products/new",
@@ -106,7 +107,13 @@ const pages: TestPage[] = [
   { path: "/payments/refunds/", firstOf: "/refunds", as: "admin" },
   { path: "/payments/dues/", firstOf: "/dealers", as: "admin" },
   { path: "/payments/dues/", firstOf: "/dealers", after: "/statement", as: "admin" },
-  ...["/platform", "/platform/companies/new", "/platform/plans", "/platform/activity"].map(
+  ...[
+    "/platform",
+    "/platform/companies/new",
+    "/platform/plans",
+    "/platform/restores",
+    "/platform/activity",
+  ].map(
     (path) => ({ path, as: "platform" as const }),
   ),
 ];

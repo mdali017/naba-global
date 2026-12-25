@@ -47,7 +47,8 @@
     "auditLog": "Audit log",
     "companies": "Companies",
     "plans": "Plans",
-    "activity": "Activity"
+    "activity": "Activity",
+    "restores": "Restores"
   },
   "Dashboard": {
     "title": "Dashboard",
@@ -188,7 +189,10 @@
     "NOT_BALANCED": "Debit and credit have to be the same. They differ by {difference}.",
     "BOOKS_DISAGREE": "The books do not agree with the lists below, so nothing was closed.",
     "SALARY_EXISTS": "This employee already has a salary for that month.",
-    "REPORT_TOO_LARGE": "This report has {rows} rows, and only {max} fit at once. Choose fewer days, a filter, or Excel instead of PDF."
+    "REPORT_TOO_LARGE": "This report has {rows} rows, and only {max} fit at once. Choose fewer days, a filter, or Excel instead of PDF.",
+    "BACKUP_NOT_SET_UP": "This server does not make backups yet.",
+    "RESTORE_OPEN": "There is a request already that is not decided yet.",
+    "USERS_ELSEWHERE": "The users of this company work in {company}, which is active. Suspend that one first."
   },
   "Common": {
     "save": "Save",
@@ -365,7 +369,8 @@
     "end": "End now",
     "ended": "Ended",
     "open": "Open",
-    "moneyTab": "Cash & bank"
+    "moneyTab": "Cash & bank",
+    "backupsTab": "Backups"
   },
   "DocumentTypes": {
     "order": "Sales order",
@@ -452,7 +457,9 @@
     "voucher": "Income and expenses",
     "account": "Accounts and closing",
     "salary": "Salaries",
-    "salaryPayment": "Salary payments"
+    "salaryPayment": "Salary payments",
+    "backup": "Backups",
+    "restore": "Restores"
   },
   "AuditActions": {
     "company": {
@@ -693,6 +700,16 @@
     "salaryPayment": {
       "create": "Paid a salary or advance",
       "reverse": "Reversed a salary payment"
+    },
+    "backup": {
+      "create": "Made a backup"
+    },
+    "restore": {
+      "request": "Asked to go back to a backup",
+      "approve": "Approved a restore",
+      "reject": "Rejected a restore",
+      "done": "Restored a backup",
+      "failed": "Restore failed"
     }
   },
   "AuditFields": {
@@ -1025,7 +1042,16 @@
     "suspended": "Suspended",
     "allUsers": "Active users",
     "database": "Database answers in",
-    "ms": "{count} ms"
+    "ms": "{count} ms",
+    "restoresText": "Approving makes a new, suspended company out of the backup, and changes nothing that exists. To use the copy, suspend the original first and then activate the copy.",
+    "approve": "Approve",
+    "approveText": "The backup of {company} from {time} becomes a company of its own. Nobody can sign in to it until you activate it.",
+    "reject": "Reject",
+    "rejectText": "The company will see your reason.",
+    "original": "Original",
+    "copy": "Copy",
+    "copyFrom": "Copy from {time}",
+    "withoutBackup": "No backup for 2 days"
   },
   "CompanyStatus": {
     "ACTIVE": "Active",
@@ -1923,7 +1949,79 @@
       "purchaseOrders": "Purchase orders waiting for approval",
       "adjustments": "Stock corrections waiting for approval",
       "productions": "Production waiting for approval",
-      "vouchers": "Income and expense entries waiting for approval"
+      "vouchers": "Income and expense entries waiting for approval",
+      "backup": "Failed backup"
+    }
+  },
+  "Backups": {
+    "title": "Backups",
+    "backup": "Backup",
+    "all": "All backups",
+    "one": "Backup of {time}",
+    "text": "Every night at two, everything of this company is saved in an encrypted file of its own. Each file is kept for {days} days.",
+    "make": "Make a backup now",
+    "making": "Backup is being made…",
+    "notReady": "This server does not make backups yet. The person who looks after it has to run: npm run backup:key",
+    "time": "Made on",
+    "by": "Made by",
+    "nightly": "By itself, at night",
+    "size": "Size",
+    "kilobytes": "{count} KB",
+    "megabytes": "{count} MB",
+    "statuses": {
+      "RUNNING": "Being made",
+      "DONE": "Complete",
+      "FAILED": "Failed"
+    },
+    "compare": "What is in it",
+    "what": "What",
+    "inBackup": "In this backup",
+    "now": "Now",
+    "since": "Since then",
+    "counts": {
+      "products": "Products",
+      "dealers": "Dealers",
+      "suppliers": "Suppliers",
+      "employees": "Employees",
+      "orders": "Orders",
+      "invoices": "Invoices",
+      "payments": "Payments from dealers",
+      "purchaseOrders": "Purchase orders",
+      "productions": "Production",
+      "journals": "Journals"
+    },
+    "figures": {
+      "money": "Cash and bank",
+      "stock": "Stock value",
+      "dealers": "Dealers owe us",
+      "suppliers": "We owe suppliers",
+      "employees": "We owe employees"
+    },
+    "goBack": "Go back to this backup",
+    "goBackText": "The platform makes a separate company out of this backup. Nothing of the current one is deleted. Once they switch over, everyone works with how it was on {time}. What was entered after that stays in the current company only.",
+    "why": "Why do you want to go back?",
+    "ask": "Ask the platform",
+    "requests": "Requests to go back",
+    "asked": "Asked by",
+    "reason": "Reason",
+    "restoreStatuses": {
+      "PENDING": "Waiting for the platform",
+      "RUNNING": "Being restored",
+      "REJECTED": "Rejected",
+      "DONE": "Copy is ready",
+      "FAILED": "Failed"
+    },
+    "doneText": "All {count} rows are there and every total is the same.",
+    "problems": {
+      "INTERRUPTED": "The server stopped in the middle of it.",
+      "NO_SPACE": "The disk of the server is full.",
+      "NO_ACCESS": "The folder for backups cannot be used.",
+      "FILE_MISSING": "The file is not there any more.",
+      "FILE_CHANGED": "The file is damaged or was changed.",
+      "OTHER_KEY": "The file was made with another key.",
+      "OTHER_VERSION": "The file belongs to another version of the software.",
+      "NOT_THE_SAME": "It did not add up to the original, so it was not kept.",
+      "OTHER": "The log of the server says why."
     }
   }
 }

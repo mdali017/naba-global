@@ -14,6 +14,9 @@
     "db:migrate": "prisma migrate deploy",
     "company:create": "tsx --env-file=.env src/scripts/create-company.ts",
     "platform-admin:create": "tsx --env-file=.env src/scripts/create-platform-admin.ts",
+    "backup:key": "tsx src/scripts/backup-key.ts",
+    "backup:test": "tsx --env-file=.env src/scripts/restore-backup.ts --trial",
+    "backup:restore": "tsx --env-file=.env src/scripts/restore-backup.ts",
     "postinstall": "prisma generate",
     "test:server": "tsx src/testing/e2e-server.ts"
   },

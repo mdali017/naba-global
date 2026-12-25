@@ -59,6 +59,9 @@ export type ErrorCode =
   | "NOT_BALANCED"
   | "BOOKS_DISAGREE"
   | "REPORT_TOO_LARGE"
+  | "BACKUP_NOT_SET_UP"
+  | "RESTORE_OPEN"
+  | "USERS_ELSEWHERE"
   | "INTERNAL_ERROR";
 
 export class AppError extends Error {

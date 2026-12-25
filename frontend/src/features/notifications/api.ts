@@ -5,6 +5,7 @@ import { api } from "@/lib/api-client";
 export const noticeLinks = {
   overdue: "/payments/dues?state=overdue",
   followUps: "/payments/dues?state=followUp",
+  backup: "/settings/backups",
   lowStock: "/inventory?low=true",
   orders: "/orders?status=PENDING",
   deliveries: "/orders?open=true",

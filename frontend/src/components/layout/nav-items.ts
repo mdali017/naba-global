@@ -1,5 +1,6 @@
 import {
   Activity,
+  ArchiveRestore,
   Building2,
   Factory,
   Landmark,
@@ -23,6 +24,7 @@ export type NavGroup = { label: NavLabel; icon: LucideIcon; links: NavLink[] };
 export const platformLinks = [
   { label: "companies", href: "/platform", icon: Building2 },
   { label: "plans", href: "/platform/plans", icon: Layers },
+  { label: "restores", href: "/platform/restores", icon: ArchiveRestore },
   { label: "activity", href: "/platform/activity", icon: Activity },
 ] as const;
 

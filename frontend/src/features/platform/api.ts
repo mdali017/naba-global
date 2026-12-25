@@ -1,7 +1,13 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AuditRecord } from "@/features/audit-log/api";
+import {
+  type RestoreRequest,
+  type RestoreStatus,
+  whileRunning,
+} from "@/features/backups/api";
 import type { PasswordLink } from "@/features/users/types";
 import { api, apiPage } from "@/lib/api-client";
+import type { ActionInput } from "@/lib/document-api";
 import { pickParams } from "@/lib/use-list-params";
 
 export type Company = {
@@ -15,6 +21,8 @@ export type Company = {
   graceDays: number;
   access: "full" | "grace" | "readOnly";
   users: number;
+  /** Set for a company that came out of a backup of another one. */
+  copyOf: { id: string; name: string; status: Company["status"]; takenAt: string } | null;
 };
 
 export type CompanyDetail = Company & {
@@ -81,7 +89,40 @@ export function useActivity(params: URLSearchParams) {
   });
 }
 
-type Health = { databaseMs: number; active: number; suspended: number; users: number };
+export const restoreStatuses = [
+  "PENDING",
+  "RUNNING",
+  "DONE",
+  "REJECTED",
+  "FAILED",
+] as const satisfies RestoreStatus[];
+
+export type Restore = RestoreRequest & {
+  company: { id: string; name: string; status: Company["status"] };
+  /** In bytes. */
+  size: number;
+  decidedBy: string | null;
+  copy: { id: string; status: Company["status"] } | null;
+};
+
+export function useRestores(params: URLSearchParams) {
+  const query = pickParams(params, ["status", "page"]);
+  return useQuery({
+    queryKey: [key, "restores", query],
+    queryFn: () => apiPage<Restore>(`/platform/restores?${query}`),
+    placeholderData: keepPreviousData,
+    refetchInterval: ({ state }) => whileRunning(state.data?.rows),
+  });
+}
+
+type Health = {
+  databaseMs: number;
+  active: number;
+  suspended: number;
+  users: number;
+  /** Active companies whose last good backup is older than two days. */
+  withoutBackup: number;
+};
 export const useHealth = () =>
   useQuery({ queryKey: [key, "health"], queryFn: () => api<Health>("/platform/health") });
 
@@ -121,6 +162,11 @@ export const useInviteAdmin = (id: string) =>
 
 export const useOpenSupport = (id: string) =>
   usePlatformChange(() => api(`/platform/companies/${id}/support`, { method: "POST" }));
+
+export const useDecideRestore = (id: string) =>
+  usePlatformChange(({ path, body = {} }: ActionInput) =>
+    api(`/platform/restores/${id}/${path}`, { method: "POST", body }),
+  );
 
 export const useSavePlan = (id?: string) =>
   usePlatformChange((body: PlanInput) =>

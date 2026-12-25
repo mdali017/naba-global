@@ -16,6 +16,7 @@ const noDetails = {
   open: "–",
   rows: "–",
   max: "–",
+  company: "–",
 };
 
 export function useApiErrorText() {

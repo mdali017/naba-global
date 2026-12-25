@@ -38,9 +38,41 @@ npm run dev
 To try the app without Supabase, run `npm run test:server` instead of `npm run dev` in `backend`.
 It uses a temporary database with made-up users and prints how to sign in. Nothing is kept.
 
+## Backups
+
+Every night at two, the API saves everything of every active company in an encrypted file of its
+own, and keeps the files for 30 days. If the server was off at that time, it does so when it is on
+again. Without `BACKUP_KEY` no backups are made, and in production the API does not start.
+
+Company admins see them under **Settings > Backups** and can ask to go back to one. The platform
+decides, and gets a separate, suspended company with exactly what the backup had.
+
+```bash
+cd backend
+npm run backup:key    # once: puts BACKUP_KEY into .env
+npm run backup:test   # every month: tries the newest backup of every company, leaves nothing behind
+```
+
+Keep a copy of `BACKUP_KEY` outside the server: without it, no backup can ever be read again. Set
+`BACKUP_DIR` to a folder on another disk, or to one that is copied to another place.
+
+If the database itself is gone, make an empty one, put its address in `.env` and run:
+
+```bash
+npm run db:migrate
+npm run platform-admin:create
+npm run backup:restore -- backups/<company>/<backup>.naba
+```
+
+Then activate the company in the platform console and invite its admin again with the same email.
+
 ## Checks
 
 Run in either folder: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+
+The backend tests use a temporary database in memory, which does one thing at a time. To also test
+what happens when many people work at once, put the address of a Postgres on this computer in
+`TEST_DATABASE_URL`. The tests make a new database there and remove it when they are done.
 
 In `frontend`, `npm run test:e2e` checks the app in Chrome on phone, tablet and desktop sizes.
 

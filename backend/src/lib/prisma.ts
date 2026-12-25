@@ -7,7 +7,16 @@ const { pool } = readDatabaseUrl(env.DATABASE_URL, env.DATABASE_CA_CERT);
 
 export const prisma = new PrismaClient({
   adapter: new PrismaPg(
-    { ...pool, max: env.DATABASE_POOL_MAX, connectionTimeoutMillis: 10_000 },
+    {
+      ...pool,
+      max: env.DATABASE_POOL_MAX,
+      connectionTimeoutMillis: 10_000,
+      // Prisma sends times in UTC without saying so. A server that is set to Dhaka time, like most
+      // computers here, would otherwise store every one of them six hours off.
+      onConnect: async (client) => {
+        await client.query("SET TIME ZONE 'UTC'");
+      },
+    },
     { schema: databaseSchema },
   ),
   // The defaults (2 s to start, 5 s to finish) are too tight for a database in a distant region.

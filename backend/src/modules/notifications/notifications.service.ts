@@ -45,6 +45,17 @@ const notices: Notice[] = [
       WHERE t.company_id = ${auth.companyId}::uuid AND t.done_at IS NULL
         AND t.next_date <= ${today()}::date ${ownDealers(auth, sql`t.dealer_id`)}`,
   },
+  {
+    key: "backup",
+    isFor: (may) => may("settings.view"),
+    // One, when the last backup went wrong.
+    count: (auth) => sql`
+      SELECT count(*) FROM (
+        SELECT status FROM erp.backups
+        WHERE company_id = ${auth.companyId}::uuid AND status <> 'RUNNING'
+        ORDER BY started_at DESC LIMIT 1
+      ) last WHERE last.status = 'FAILED'`,
+  },
   { key: "lowStock", isFor: (may) => may("inventory.view"), count: countLowStock },
   {
     key: "orders",

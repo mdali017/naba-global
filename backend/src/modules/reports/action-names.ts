@@ -173,4 +173,10 @@ export const actionNames: Record<string, Text> = {
   "salary.reverse": { en: "Reversed a salary", bn: "বেতন রিভার্স করেছেন" },
   "salaryPayment.create": { en: "Paid a salary or advance", bn: "বেতন বা অগ্রিম দিয়েছেন" },
   "salaryPayment.reverse": { en: "Reversed a salary payment", bn: "বেতন পেমেন্ট রিভার্স করেছেন" },
+  "backup.create": { en: "Made a backup", bn: "ব্যাকআপ নেওয়া" },
+  "restore.request": { en: "Asked to go back to a backup", bn: "ব্যাকআপে ফেরার অনুরোধ" },
+  "restore.approve": { en: "Approved a restore", bn: "রিস্টোর অনুমোদন" },
+  "restore.reject": { en: "Rejected a restore", bn: "রিস্টোর নাকচ" },
+  "restore.done": { en: "Restored a backup", bn: "ব্যাকআপ থেকে ফেরানো" },
+  "restore.failed": { en: "Restore failed", bn: "রিস্টোর হয়নি" },
 };

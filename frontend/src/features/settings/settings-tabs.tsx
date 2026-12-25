@@ -15,6 +15,7 @@ export function SettingsTabs() {
         { label: t("listsTab"), href: "/settings/lists" },
         { label: t("moneyTab"), href: "/settings/money-accounts" },
         { label: t("modulesTab"), href: "/settings/modules" },
+        { label: t("backupsTab"), href: "/settings/backups" },
         ...(mayChange ? [{ label: t("supportTab"), href: "/settings/support" }] : []),
       ]}
     />

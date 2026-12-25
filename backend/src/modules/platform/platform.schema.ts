@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { optionalModules } from "../../config/permissions.js";
+import { RestoreStatus } from "../../generated/prisma/enums.js";
 import { pageQuery } from "../../lib/pagination.js";
 import { daySchema } from "../../lib/schemas.js";
 import { emailSchema } from "../auth/auth.schema.js";
@@ -45,9 +46,15 @@ export const listCompaniesSchema = z.object({
 
 export const listActivitySchema = z.object(pageQuery);
 
+export const listRestoresSchema = z.object({
+  ...pageQuery,
+  status: z.enum(RestoreStatus).optional(),
+});
+
 export type PlanInput = z.infer<typeof planSchema>;
 export type CompanyInput = z.infer<typeof companySchema>;
 export type NewCompanyInput = z.infer<typeof newCompanySchema>;
 export type InviteInput = z.infer<typeof inviteSchema>;
 export type ListCompaniesQuery = z.infer<typeof listCompaniesSchema>;
 export type ListActivityQuery = z.infer<typeof listActivitySchema>;
+export type ListRestoresQuery = z.infer<typeof listRestoresSchema>;
