@@ -1,6 +1,7 @@
 import { Prisma } from "../../../generated/prisma/client.js";
 import { today } from "../../../lib/dates.js";
 import type { AuthContext } from "../../auth/auth.repository.js";
+import { ownDealers } from "../../dealers/dealers.repository.js";
 import {
   amount,
   between,
@@ -18,7 +19,6 @@ import {
   monthEnd,
   numberColumn,
   only,
-  ownDealers,
   reportLink,
   text,
   unitColumn,

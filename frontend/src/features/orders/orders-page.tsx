@@ -10,6 +10,7 @@ import { ExportButton } from "@/components/shared/export-button";
 import { PageHeader } from "@/components/shared/page-header";
 import { TwoLines } from "@/components/shared/two-lines";
 import { ButtonLink } from "@/components/ui/button";
+import { SelectField } from "@/components/ui/select-field";
 import { DealerFilter } from "@/features/dealers/dealer-select";
 import { useSession } from "@/lib/session-context";
 import { useFormatters } from "@/lib/use-formatters";
@@ -21,6 +22,7 @@ export function OrdersPage() {
   const documentT = useTranslations("Documents");
   const salesT = useTranslations("Sales");
   const navT = useTranslations("Nav");
+  const listT = useTranslations("List");
   const usersT = useTranslations("Users");
   const format = useFormatters();
   const { permissions } = useSession();
@@ -80,12 +82,23 @@ export function OrdersPage() {
         statuses={orderStatuses}
         columns={columns}
         hrefOf={(row) => `/orders/${row.id}`}
-        filterNames={["dealerId"]}
+        filterNames={["dealerId", "open"]}
         filters={
-          <DealerFilter
-            value={params.get("dealerId") ?? ""}
-            onChange={(dealerId) => change({ dealerId })}
-          />
+          <>
+            <SelectField
+              label={navT("deliveries")}
+              value={params.get("open") ?? ""}
+              onChange={(event) => change({ open: event.target.value })}
+              options={[
+                { value: "", label: listT("all") },
+                { value: "true", label: t("toDeliver") },
+              ]}
+            />
+            <DealerFilter
+              value={params.get("dealerId") ?? ""}
+              onChange={(dealerId) => change({ dealerId })}
+            />
+          </>
         }
       />
     </>

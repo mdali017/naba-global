@@ -1,6 +1,5 @@
 import type { AccountKey } from "../../config/accounts.js";
 import { Prisma } from "../../generated/prisma/client.js";
-import type { AuthContext } from "../auth/auth.repository.js";
 import { methodNames } from "../dealer-payments/dealer-payments.sheet.js";
 import { typeNames } from "../products/item-names.js";
 import type { ColumnKind, ReportColumn, Text } from "./report.types.js";
@@ -94,17 +93,6 @@ export const only = (name: Prisma.Sql, value: string | undefined) =>
   value ? sql`AND ${name} = ${value}::uuid` : empty;
 export const between = (name: Prisma.Sql, { from, to }: Pick<ReportQuery, "from" | "to">) =>
   sql`${name} BETWEEN ${from}::date AND ${to}::date`;
-
-/** The same rule as dealerScope: who sees only their own dealers gets nothing about the others. */
-export const ownDealers = ({ companyId, userId, assignedOnly }: AuthContext, name: Prisma.Sql) =>
-  assignedOnly
-    ? sql`AND ${name} IN (
-        SELECT own.id FROM erp.dealers own
-        WHERE own.company_id = ${companyId}::uuid AND (own.sales_executive_id = ${userId}::uuid
-          OR EXISTS (SELECT 1 FROM erp.membership_territories mt
-            WHERE mt.company_id = own.company_id AND mt.territory_id = own.territory_id
-              AND mt.user_id = ${userId}::uuid)))`
-    : empty;
 
 /** Link to another report with the same days. The rest of its address is in `extra`. */
 export const reportLink = (report: string, { from, to }: ReportQuery, extra: Prisma.Sql) =>

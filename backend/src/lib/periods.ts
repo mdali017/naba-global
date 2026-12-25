@@ -1,4 +1,4 @@
-import { addDays } from "../../lib/dates.js";
+import { addDays } from "./dates.js";
 
 const firstOfMonth = (year: number, month: number) =>
   new Date(Date.UTC(year, month - 1, 1)).toISOString().slice(0, 10);

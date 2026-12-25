@@ -49,12 +49,23 @@ await Promise.all([
   run("Frontend: lint", "frontend", "npm run lint"),
   run("Frontend: unit tests", "frontend", vitest("unit.json")),
 ]);
-// Alone, because on a busy computer the browser tests run out of time.
-await run("Frontend: build and browser tests", "frontend", "npx playwright test --workers=6 --reporter=list,json", {
-  PLAYWRIGHT_JSON_OUTPUT_NAME: join(results, "browser.json"),
-  PROOF_DIR: join(folder, "screenshots"),
-  ...(parts.length > 0 && { PROOF_ONLY: parts.join(",") }),
-});
+// After the others, because on a busy computer the browser tests run out of time. In two halves,
+// each with a database of its own, since one test database only does one thing at a time.
+await run("Frontend: build", "frontend", "npm run build");
+const browserTests = (half, port) =>
+  run(
+    `Frontend: browser tests, part ${half}`,
+    "frontend",
+    `npx playwright test --shard=${half}/2 --workers=3 --reporter=list,json`,
+    {
+      E2E_BUILT: "1",
+      E2E_PORT: String(port),
+      PLAYWRIGHT_JSON_OUTPUT_NAME: join(results, `browser-${half}.json`),
+      PROOF_DIR: join(folder, "screenshots"),
+      ...(parts.length > 0 && { PROOF_ONLY: parts.join(",") }),
+    },
+  );
+await Promise.all([browserTests(1, 3100), browserTests(2, 3200)]);
 
 const read = (file) => {
   try {
@@ -84,10 +95,13 @@ const fromPlaywright = (suites = [], path = []) =>
     return [...tests, ...fromPlaywright(suite.suites, names)];
   });
 
+/** Both halves sign in first, so those tests come twice. */
+const once = (tests) => [...new Map(tests.map((test) => [test.file + test.name, test])).values()];
+
 const groups = [
   ["Backend (API ও ব্যবসার নিয়ম)", [...fromVitest("api-1.json"), ...fromVitest("api-2.json")]],
   ["Frontend (ছোট অংশের টেস্ট)", fromVitest("unit.json")],
-  ["ব্রাউজার (আসল Chrome-এ)", fromPlaywright(read("browser.json").suites)],
+  ["ব্রাউজার (আসল Chrome-এ)", once([1, 2].flatMap((half) => fromPlaywright(read(`browser-${half}.json`).suites)))],
 ];
 
 const mark = (ok) => (ok ? "✅ পাস" : "❌ ফেল");

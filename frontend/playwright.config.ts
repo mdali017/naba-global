@@ -1,11 +1,17 @@
 import { defineConfig } from "@playwright/test";
 
-const port = 3100;
-const apiPort = 4100;
+/**
+ * With another E2E_PORT, two halves of the tests can run at the same time (--shard=1/2 and 2/2),
+ * each with a database of its own. Build once before, and set E2E_BUILT for both.
+ */
+export const port = Number(process.env.E2E_PORT ?? 3100);
+const apiPort = port + 1000;
+const start = `npm run start -- -p ${port}`;
 export const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: "./e2e",
+  outputDir: `test-results/${port}`,
   fullyParallel: true,
   workers: 4,
   reporter: "list",
@@ -24,7 +30,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `npm run build && npm run start -- -p ${port}`,
+      command: process.env.E2E_BUILT ? start : `npm run build && ${start}`,
       port,
       timeout: 180_000,
       env: { API_URL: `http://localhost:${apiPort}`, NEXT_TELEMETRY_DISABLED: "1" },

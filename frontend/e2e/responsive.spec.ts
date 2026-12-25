@@ -15,6 +15,9 @@ type TestPage = {
 const pages: TestPage[] = [
   { path: "/login" },
   { path: "/set-password" },
+  { path: "/", as: "sales" },
+  { path: "/", as: "factory" },
+  { path: "/?period=year", as: "accounts" },
   ...[
     "/",
     "/orders",
@@ -148,7 +151,9 @@ const findSmallTargets = (page: Page) =>
   );
 
 for (const { path, as, firstOf, after = "" } of pages) {
-  test.describe(path + after, () => {
+  // Some pages look different for every role.
+  const name = path + after + (as && as !== "admin" ? ` as ${as}` : "");
+  test.describe(name, () => {
     test.use({ storageState: as && sessionFile(as) });
 
     for (const { locale, theme } of looks) {
@@ -169,7 +174,7 @@ for (const { path, as, firstOf, after = "" } of pages) {
         // The loading state has text for screen readers. An empty status line of a form has not.
         await expect(page.getByRole("status").locator(".sr-only")).toHaveCount(0);
 
-        const picture = (path + after).replaceAll(/[^\w-]+/g, "-");
+        const picture = name.replaceAll(/[^\w-]+/g, "-");
         if (theme === "dark") await proof(page, `phone/pages${picture}`);
         for (const width of widths) {
           await page.setViewportSize({ width, height: 800 });
@@ -202,6 +207,7 @@ test.describe("large amounts", () => {
     const { order } = (await (await page.request.get(`/api/v1/invoices/${invoice.id}`)).json()).data;
     const name = encodeURIComponent(dealer.name);
     for (const path of [
+      "/",
       `/orders/${order.id}`,
       `/invoices/${invoice.id}`,
       `/invoices?search=${name}`,
@@ -295,6 +301,20 @@ test.describe("menu and settings", () => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.getByRole("button", { name: "বাংলা" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "ড্যাশবোর্ড" })).toBeVisible();
+  });
+
+  test("the notifications fit the smallest phone, and lead to what they are about", async ({ page }) => {
+    await open(page, "/products", 320);
+    await page.getByRole("button", { name: /Notifications: / }).click();
+    const list = page.locator("#notices");
+    await expect(list.getByRole("link").first()).toBeVisible();
+    await proof(page, "phone/04-notifications");
+    expect(await findOverflow(page)).toEqual([]);
+    expect(await findSmallTargets(page)).toEqual([]);
+    await list.getByRole("link", { name: "Cheques waiting to clear" }).click();
+    await expect(page).toHaveURL("/payments?status=PENDING_CLEARANCE");
+    await expect(list).toBeHidden();
+    await expect(page.getByRole("row").filter({ hasText: "Sample Traders" })).toBeVisible();
   });
 
   test("language, theme and sidebar choices survive a reload", async ({ page }) => {

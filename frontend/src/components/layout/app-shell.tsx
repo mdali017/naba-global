@@ -5,6 +5,7 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
+import { NotificationBell } from "@/features/notifications/notification-bell";
 import { savePreference, type Theme } from "@/lib/preferences";
 import { useSession } from "@/lib/session-context";
 import { useTheme } from "@/lib/use-theme";
@@ -20,7 +21,7 @@ type AppShellProps = { initialCollapsed: boolean; initialTheme: Theme; children:
 
 export function AppShell({ initialCollapsed, initialTheme, children }: AppShellProps) {
   const t = useTranslations("App");
-  const { company } = useSession();
+  const { company, platform } = useSession();
   const [theme, toggleTheme] = useTheme(initialTheme);
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const CollapseIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
@@ -82,6 +83,7 @@ export function AppShell({ initialCollapsed, initialTheme, children }: AppShellP
             <LanguageToggle />
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
           </div>
+          {!platform && <NotificationBell />}
           <UserMenu theme={theme} onToggleTheme={toggleTheme} />
         </header>
 

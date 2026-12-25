@@ -29,6 +29,26 @@ type StockRow = {
 /** Text for LIKE, where % and _ in what the user typed mean themselves. */
 const contains = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 
+/** Every item with what is in stock. One that is switched off only counts while some of it is left. */
+const stockPerItem = ({ companyId }: AuthContext, types: ItemType[], filter = Prisma.empty) => Prisma.sql`
+  SELECT i.id, i.sku, i.name, i.type, z.name AS size, h.name AS shade, u.name AS unit,
+         i.min_stock, coalesce(sum(b.quantity), 0) AS quantity,
+         coalesce(sum(b.reserved), 0) AS reserved, coalesce(sum(b.value), 0) AS value
+  FROM erp.items i
+  JOIN erp.master_values u ON u.id = i.unit_id
+  LEFT JOIN erp.master_values z ON z.id = i.size_id
+  LEFT JOIN erp.master_values h ON h.id = i.shade_id
+  LEFT JOIN erp.stock_balances b ON b.company_id = i.company_id AND b.item_id = i.id
+  WHERE i.company_id = ${companyId}::uuid
+    AND i.type::text = ANY(${types})
+    AND (i.is_active OR b.quantity > 0) ${filter}
+  GROUP BY i.id, z.name, h.name, u.name`;
+const isLow = Prisma.sql`quantity - reserved < min_stock`;
+
+/** The number of items in the list below with the filter for low stock, for the notices. */
+export const countLowStock = (auth: AuthContext) => Prisma.sql`
+  SELECT count(*) FROM (${stockPerItem(auth, visibleTypes(auth))}) stock WHERE ${isLow}`;
+
 /** Stock of every active item. The filter for low stock needs the balances, so this is one query. */
 export async function listStock(
   auth: AuthContext,
@@ -42,26 +62,14 @@ export async function listStock(
     sku: Prisma.sql`lower(sku)`,
     available: Prisma.sql`quantity - reserved`,
   };
+  const filter = Prisma.sql`
+    ${categoryId ? Prisma.sql`AND i.category_id = ${categoryId}::uuid` : Prisma.empty}
+    ${search ? Prisma.sql`AND (i.name ILIKE ${contains(search)} OR i.sku ILIKE ${contains(search)})` : Prisma.empty}`;
   const rows = await prisma.$queryRaw<StockRow[]>`
     SELECT id::text, sku, name, type::text, size, shade, unit, min_stock::text AS "minStock",
            quantity::text, reserved::text, value::text, count(*) OVER ()::int AS total
-    FROM (
-      SELECT i.id, i.sku, i.name, i.type, z.name AS size, h.name AS shade, u.name AS unit,
-             i.min_stock, coalesce(sum(b.quantity), 0) AS quantity,
-             coalesce(sum(b.reserved), 0) AS reserved, coalesce(sum(b.value), 0) AS value
-      FROM erp.items i
-      JOIN erp.master_values u ON u.id = i.unit_id
-      LEFT JOIN erp.master_values z ON z.id = i.size_id
-      LEFT JOIN erp.master_values h ON h.id = i.shade_id
-      LEFT JOIN erp.stock_balances b ON b.company_id = i.company_id AND b.item_id = i.id
-      WHERE i.company_id = ${auth.companyId}::uuid
-        AND i.type::text = ANY(${types})
-        AND (i.is_active OR b.quantity > 0)
-        ${categoryId ? Prisma.sql`AND i.category_id = ${categoryId}::uuid` : Prisma.empty}
-        ${search ? Prisma.sql`AND (i.name ILIKE ${contains(search)} OR i.sku ILIKE ${contains(search)})` : Prisma.empty}
-      GROUP BY i.id, z.name, h.name, u.name
-    ) stock
-    ${low ? Prisma.sql`WHERE quantity - reserved < min_stock` : Prisma.empty}
+    FROM (${stockPerItem(auth, types, filter)}) stock
+    ${low ? Prisma.sql`WHERE ${isLow}` : Prisma.empty}
     ORDER BY ${sorts[sort]} ${order === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`}, id
     LIMIT ${page.take} OFFSET ${page.skip}`;
 

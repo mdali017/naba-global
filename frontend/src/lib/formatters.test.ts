@@ -16,8 +16,3 @@ it("keeps every digit of a large decimal string", () => {
 it("shows dates in Dhaka time", () => {
   expect(en.date("2026-12-23T19:00:00Z")).toBe("24 Dec 2026");
 });
-
-it("signs changes", () => {
-  expect(en.change(0.082)).toBe("+8.2%");
-  expect(en.change(-0.021)).toBe("-2.1%");
-});

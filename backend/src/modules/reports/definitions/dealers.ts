@@ -1,5 +1,6 @@
 import { Prisma } from "../../../generated/prisma/client.js";
 import { ageing } from "../../../services/ageing.js";
+import { ownDealers } from "../../dealers/dealers.repository.js";
 import {
   ageColumns,
   amount,
@@ -15,7 +16,6 @@ import {
   monthEnd,
   numberColumn,
   only,
-  ownDealers,
   text,
 } from "../parts.js";
 import { defineReports } from "../report.types.js";

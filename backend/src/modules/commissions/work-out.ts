@@ -6,7 +6,7 @@ import { type Db, prisma } from "../../lib/prisma.js";
 import { auditChange, type RequestMeta } from "../../services/audit.service.js";
 import { takeNumbers } from "../../services/sequence.service.js";
 import type { AuthContext } from "../auth/auth.repository.js";
-import { periodOf } from "./periods.js";
+import { periodOf } from "../../lib/periods.js";
 
 type Rule = Prisma.CommissionRuleModel;
 type Sale = { id: string; number: string; dealerId: string; date: string; net: Decimal; collected: Decimal };

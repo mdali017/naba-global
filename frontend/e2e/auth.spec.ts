@@ -75,7 +75,7 @@ test.describe("factory manager", () => {
 
   test("sees no sales or money totals", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByText("Items low on stock")).toBeVisible();
+    await expect(page.getByText("Products low on stock")).toBeVisible();
     await expect(page.getByRole("link", { name: "Add production" })).toBeVisible();
     for (const hidden of ["Outstanding due", "Sales and collections", "Cash and bank"]) {
       await expect(page.getByText(hidden)).toHaveCount(0);

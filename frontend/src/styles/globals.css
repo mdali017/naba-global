@@ -34,6 +34,7 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
   --color-chart-grid: var(--chart-grid);
 
   /* Bangla letters are missing from Poppins, so they fall through to Noto Sans Bengali. */

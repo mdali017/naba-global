@@ -1,4 +1,4 @@
-import type { Prisma } from "../../generated/prisma/client.js";
+import { Prisma } from "../../generated/prisma/client.js";
 import { toSkipTake } from "../../lib/pagination.js";
 import { type Db, prisma } from "../../lib/prisma.js";
 import type { AuthContext } from "../auth/auth.repository.js";
@@ -51,6 +51,20 @@ export const dealerScope = ({ companyId, userId, assignedOnly }: AuthContext) =>
       ],
     }),
   }) satisfies Prisma.DealerWhereInput;
+
+/** The same rule for queries in SQL: AND the dealer in this column is one they may see. */
+export const ownDealers = (
+  { companyId, userId, assignedOnly }: AuthContext,
+  column: Prisma.Sql,
+) =>
+  assignedOnly
+    ? Prisma.sql`AND ${column} IN (
+        SELECT own.id FROM erp.dealers own
+        WHERE own.company_id = ${companyId}::uuid AND (own.sales_executive_id = ${userId}::uuid
+          OR EXISTS (SELECT 1 FROM erp.membership_territories mt
+            WHERE mt.company_id = own.company_id AND mt.territory_id = own.territory_id
+              AND mt.user_id = ${userId}::uuid)))`
+    : Prisma.empty;
 
 export async function findDealers(
   auth: AuthContext,

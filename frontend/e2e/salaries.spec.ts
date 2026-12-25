@@ -6,9 +6,9 @@ import { sessionFile } from "./users";
 test.describe("company admin", () => {
   test.use({ storageState: sessionFile("admin") });
 
-  test("gives an advance, and pays a salary in two parts", async ({ page, request }) => {
+  test("gives an advance, and pays a salary in two parts", async ({ page, request, baseURL }) => {
     const name = unique("Rahim Test");
-    const headers = { Origin: "http://localhost:3100" };
+    const headers = { Origin: baseURL! };
     const added = await request.post("/api/v1/employees", { data: { name }, headers });
     expect(added.status()).toBe(201);
 

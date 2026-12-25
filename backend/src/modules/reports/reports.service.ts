@@ -7,8 +7,15 @@ import type { Language } from "../../services/spreadsheet.service.js";
 import type { AuthContext } from "../auth/auth.repository.js";
 import { groupNames, reports } from "./definitions/index.js";
 import { filters } from "./filters.js";
-import type { ColumnKind, Report, ReportColumn, ReportGroup, ReportRow } from "./report.types.js";
-import type { FilterName, ReportQuery } from "./reports.schema.js";
+import type {
+  ColumnKind,
+  Report,
+  ReportColumn,
+  ReportGroup,
+  ReportRow,
+  SqlReport,
+} from "./report.types.js";
+import { type FilterName, type ReportQuery, reportSchema } from "./reports.schema.js";
 
 const { sql, raw } = Prisma;
 
@@ -108,19 +115,82 @@ const isSearched = ({ kind = "text" }: ReportColumn) => kind === "text";
 
 /** Finds a column by what the reader sees, so also by the words for a code, in either language. */
 function matches({ key, labels }: ReportColumn, search: string) {
-  const name = raw(`r."${key}"`);
-  const byText = sql`${name}::text ILIKE ${contains(search)}`;
+  const value = sql`${name(key)}::text`;
+  const byText = sql`${value} ILIKE ${contains(search)}`;
   if (!labels) return byText;
   const wanted = search.toLowerCase();
   const codes = Object.keys(labels);
   const found = codes.filter((code) =>
     Object.values(labels[code]!).some((word) => word.toLowerCase().includes(wanted)),
   );
-  return sql`(${name}::text = ANY(${found}) OR (${byText} AND ${name}::text <> ALL(${codes})))`;
+  return sql`(${value} = ANY(${found}) OR (${byText} AND ${value} <> ALL(${codes})))`;
 }
 
 type Raw = Record<string, string | null>;
 type Page = { skip: number; take: number };
+
+// The keys come from the definitions, never from the request.
+const name = (key: string) => raw(`r."${key}"`);
+
+/** Everything about a report that has to be known before the database is asked. */
+function prepare(auth: AuthContext, report: SqlReport, query: ReportQuery) {
+  const columns = columnsOf(auth, report, query);
+  const searched = columns.filter(isSearched);
+  const usual = report.sort(query);
+  const chosen = columns.find(({ key }) => key === query.sort);
+  const sort = {
+    key: chosen?.key ?? usual.key,
+    order: query.order ?? (chosen ? "asc" : usual.order),
+  };
+  const by = ({ key, order }: typeof sort) =>
+    sql`${name(key)} ${raw(order === "asc" ? "ASC" : "DESC")} NULLS LAST`;
+  return {
+    columns,
+    source: sql`WITH report AS (${report.sql(auth, query)})`,
+    where:
+      query.search && searched.length > 0
+        ? sql`WHERE ${Prisma.join(
+            searched.map((column) => matches(column, query.search!)),
+            " OR ",
+          )}`
+        : Prisma.empty,
+    sort,
+    order: sql`ORDER BY ${by(sort)}, ${by(usual)}, r::text`,
+  };
+}
+type Prepared = ReturnType<typeof prepare>;
+
+async function findRows({ columns, source, where, order }: Prepared, { skip, take }: Page) {
+  const rows = await prisma.$queryRaw<(Raw & { link_type: string | null; link_id: string | null })[]>`
+    ${source}
+    SELECT ${Prisma.join(columns.map(({ key }) => sql`${name(key)}::text AS ${raw(`"${key}"`)}`))},
+      r.link_type::text AS link_type, r.link_id::text AS link_id
+    FROM report r ${where} ${order} LIMIT ${take} OFFSET ${skip}`;
+  return rows.map(({ link_type: type, link_id: id, ...values }): ReportRow => ({
+    values: Object.fromEntries(
+      columns.map((column) => [column.key, clean(column, values[column.key])]),
+    ),
+    ...(type && id && { link: { type, id } }),
+  }));
+}
+
+/** How many rows there are, and the sums below them. */
+async function findSums({ columns, source, where }: Prepared) {
+  const summed = columns.filter((column) => column.total);
+  const [sums] = await prisma.$queryRaw<Raw[]>`
+    ${source}
+    SELECT ${Prisma.join([
+      sql`count(*)::text AS "row count"`,
+      ...summed.map(({ key }) => sql`coalesce(sum(${name(key)}), 0)::text AS ${raw(`"${key}"`)}`),
+    ])}
+    FROM report r ${where}`;
+  return {
+    total: Number(sums!["row count"]),
+    totals: Object.fromEntries(
+      summed.map((column) => [column.key, clean(column, sums![column.key])]),
+    ) as Raw,
+  };
+}
 
 /**
  * Rows, sums and the number of rows of a report. The screen, PDF, Excel and the dashboard all
@@ -130,86 +200,74 @@ export async function runReport(
   auth: AuthContext,
   report: Report,
   query: ReportQuery,
-  { skip, take }: Page = toSkipTake(query),
+  page: Page = toSkipTake(query),
 ) {
-  const columns = columnsOf(auth, report, query);
-  const summed = columns.filter((column) => column.total);
-  const searched = columns.filter(isSearched);
-
-  if (!("sql" in report)) {
-    const all = await report.rows(auth, query);
-    const wanted = query.search?.toLowerCase();
-    const rows = wanted
-      ? all.filter(({ values }) =>
-          searched.some((column) =>
-            inWords(column, values[column.key] ?? null, query.language)?.toLowerCase().includes(wanted),
-          ),
-        )
-      : all;
-    return {
-      columns,
-      rows: rows.slice(skip, skip + take).map((row): ReportRow => ({
-        ...row,
-        values: Object.fromEntries(
-          columns.map((column) => [column.key, clean(column, row.values[column.key])]),
-        ),
-      })),
-      total: rows.length,
-      totals: Object.fromEntries(
-        summed.map(({ key }) => [key, moneyText(sum(rows.map((row) => row.values[key] ?? 0)))]),
-      ) as Raw,
-      sort: null,
-    };
+  if ("sql" in report) {
+    const prepared = prepare(auth, report, query);
+    const [rows, sums] = await Promise.all([findRows(prepared, page), findSums(prepared)]);
+    return { columns: prepared.columns, sort: prepared.sort, rows, ...sums };
   }
 
-  // The keys come from the definitions, never from the request.
-  const name = (key: string) => raw(`r."${key}"`);
-  const usual = report.sort(query);
-  const chosen = columns.find(({ key }) => key === query.sort);
-  const sort = {
-    key: chosen?.key ?? usual.key,
-    order: query.order ?? (chosen ? "asc" : usual.order),
-  };
-  const source = sql`WITH report AS (${report.sql(auth, query)})`;
-  const where =
-    query.search && searched.length > 0
-      ? sql`WHERE ${Prisma.join(
-          searched.map((column) => matches(column, query.search!)),
-          " OR ",
-        )}`
-      : Prisma.empty;
-
-  const [found, [sums]] = await Promise.all([
-    prisma.$queryRaw<(Raw & { link_type: string | null; link_id: string | null })[]>`
-      ${source}
-      SELECT ${Prisma.join(columns.map(({ key }) => sql`${name(key)}::text AS ${raw(`"${key}"`)}`))},
-        r.link_type::text AS link_type, r.link_id::text AS link_id
-      FROM report r ${where}
-      ORDER BY ${name(sort.key)} ${raw(sort.order === "asc" ? "ASC" : "DESC")} NULLS LAST,
-        ${name(usual.key)} ${raw(usual.order === "asc" ? "ASC" : "DESC")} NULLS LAST, r::text
-      LIMIT ${take} OFFSET ${skip}`,
-    prisma.$queryRaw<Raw[]>`
-      ${source}
-      SELECT ${Prisma.join([
-        sql`count(*)::text AS "row count"`,
-        ...summed.map(({ key }) => sql`coalesce(sum(${name(key)}), 0)::text AS ${raw(`"${key}"`)}`),
-      ])}
-      FROM report r ${where}`,
-  ]);
+  const columns = columnsOf(auth, report, query);
+  const searched = columns.filter(isSearched);
+  const all = await report.rows(auth, query);
+  const wanted = query.search?.toLowerCase();
+  const rows = wanted
+    ? all.filter(({ values }) =>
+        searched.some((column) =>
+          inWords(column, values[column.key] ?? null, query.language)?.toLowerCase().includes(wanted),
+        ),
+      )
+    : all;
   return {
     columns,
-    rows: found.map(({ link_type: type, link_id: id, ...values }): ReportRow => ({
+    sort: null,
+    rows: rows.slice(page.skip, page.skip + page.take).map((row): ReportRow => ({
+      ...row,
       values: Object.fromEntries(
-        columns.map((column) => [column.key, clean(column, values[column.key])]),
+        columns.map((column) => [column.key, clean(column, row.values[column.key])]),
       ),
-      ...(type && id && { link: { type, id } }),
     })),
-    total: Number(sums!["row count"]),
+    total: rows.length,
     totals: Object.fromEntries(
-      summed.map((column) => [column.key, clean(column, sums![column.key])]),
+      columns
+        .filter((column) => column.total)
+        .map(({ key }) => [key, moneyText(sum(rows.map((row) => row.values[key] ?? 0)))]),
     ) as Raw,
-    sort,
   };
+}
+
+type Days = { from: string; to: string };
+
+/** A report for the dashboard. Nothing for users who may not open that report themselves. */
+function forDashboard(auth: AuthContext, key: string, days: Days) {
+  const report = reports.find((entry): entry is SqlReport => entry.key === key && "sql" in entry);
+  if (!report) throw new Error(`There is no report ${key} for the dashboard`);
+  return mayOpen(auth, report)
+    ? { report, query: reportSchema.parse({ ...days, by: "month", order: "asc" }) }
+    : undefined;
+}
+
+/** The sums of a report. */
+export async function reportTotals(auth: AuthContext, key: string, days: Days) {
+  const wanted = forDashboard(auth, key, days);
+  if (!wanted) return undefined;
+  const { totals } = await findSums(prepare(auth, wanted.report, wanted.query));
+  return totals as Record<string, string>;
+}
+
+/** The figures of a report per month, by the first day of the month. */
+export async function reportByMonth(auth: AuthContext, key: string, days: Days) {
+  const wanted = forDashboard(auth, key, days);
+  if (!wanted) return undefined;
+  const rows = await findRows(prepare(auth, wanted.report, wanted.query), { skip: 0, take: 100 });
+  return new Map(rows.map(({ values }) => [values.month!, values as Record<string, string>]));
+}
+
+/** How a report puts its rows together, for sums that the report itself does not have. */
+export function reportSource(auth: AuthContext, key: string, days: Days) {
+  const wanted = forDashboard(auth, key, days);
+  return wanted?.report.sql(auth, wanted.query);
 }
 
 /** Codes in words. Everything else is already text. */
