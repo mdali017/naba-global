@@ -8,6 +8,7 @@ import { DocumentStatusBadge } from "@/components/shared/document-status-badge";
 import { Facts } from "@/components/shared/facts";
 import { OpenLink } from "@/components/shared/open-link";
 import { PageHeader } from "@/components/shared/page-header";
+import { PrintButton } from "@/components/shared/print-button";
 import { QueryState } from "@/components/shared/query-state";
 import { Totals } from "@/components/shared/totals";
 import { TwoLines } from "@/components/shared/two-lines";
@@ -38,15 +39,22 @@ function Actions({ order }: { order: PurchaseOrderDetail }) {
   const commonT = useTranslations("Common");
   const { permissions } = useSession();
   const act = purchaseOrdersApi.useAct(order.id);
-  const { id, status } = order;
+  const { id, number, status } = order;
   const may = (permission: string) => permissions.includes(permission);
   const isDraft = status === "DRAFT";
   const isPending = status === "PENDING";
   const isOpen = status === "APPROVED" || status === "PARTLY_RECEIVED";
   const mayApprove = may("purchaseOrders.approve");
+  // The paper is for the supplier, who only hears of an order that was approved.
+  const mayPrint = isOpen || status === "RECEIVED" || status === "CLOSED";
 
   return (
     <ActionBar>
+      {mayPrint && (
+        <PrintButton
+          prints={[{ label: t("order"), path: `/purchase-orders/${id}/pdf`, name: number }]}
+        />
+      )}
       {isDraft && may("purchaseOrders.create") && may("cost.view") && (
         <ButtonLink variant="secondary" href={`/purchase-orders/${id}/edit`}>
           {commonT("edit")}

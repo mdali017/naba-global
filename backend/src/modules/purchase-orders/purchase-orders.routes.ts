@@ -9,6 +9,8 @@ import {
   addReasonAction,
 } from "../../services/document-routes.js";
 import { exportList } from "../../services/export.service.js";
+import { addPrintRoute } from "../../services/print/print-route.js";
+import { printOrder } from "./order.print.js";
 import {
   type ListOrdersQuery,
   listOrdersSchema,
@@ -48,6 +50,7 @@ addDocumentRoutes(router, {
   create: service.createOrder,
   update: service.updateOrder,
 });
+addPrintRoute(router, "purchaseOrder", "purchaseOrders.view", printOrder);
 addAction(router, "submit", "purchaseOrders.create", (auth, id, meta) =>
   service.moveOrder(auth, id, "submit", undefined, meta),
 );

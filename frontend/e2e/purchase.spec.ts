@@ -69,6 +69,23 @@ test.describe("company admin", () => {
     await proof(page, "purchase/07-stock-is-100");
   });
 
+  test("prints an approved order in both languages", async ({ page }) => {
+    const item = await newItem(page, "RAW_MATERIAL", "Hardener");
+    const { id } = await approvedOrder(page, item, { quantity: "10", unitCost: "12.5" });
+    await page.goto(`/purchase-orders/${id}`);
+    for (const [button, language] of [["বাংলা", "bn"], ["English", "en"]] as const) {
+      await page.getByRole("main").getByRole("button", { name: "Print" }).click();
+      const dialog = page.getByRole("dialog");
+      if (language === "bn") await proof(page, "purchase/16-print-order");
+      const answer = page.waitForResponse((response) => response.url().includes("/pdf?"));
+      await dialog.getByRole("button", { name: button }).click();
+      const pdf = await answer;
+      expect(pdf.url()).toContain(`/purchase-orders/${id}/pdf?language=${language}`);
+      expect(pdf.headers()["content-type"]).toBe("application/pdf");
+      await expect(dialog).toBeHidden();
+    }
+  });
+
   test("pays most of a bill, and the rest stays open", async ({ page }) => {
     const item = await newItem(page, "RAW_MATERIAL", "Solvent");
     const { id } = await approvedOrder(page, item, { quantity: "100", unitCost: "23" });

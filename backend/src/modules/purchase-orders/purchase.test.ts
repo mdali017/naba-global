@@ -2,10 +2,14 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addDays, today } from "../../lib/dates.js";
 import { prisma } from "../../lib/prisma.js";
+import { closePrinter } from "../../services/print/pdf.service.js";
+import { startPrint } from "../../services/print/layout.js";
 import { signInAs } from "../../testing/client.js";
 import { createFactory, type Factory } from "../../testing/factory.js";
 import { createTestCompany, tinyPng } from "../../testing/fixtures.js";
 import { readRows } from "../../testing/sheets.js";
+import type { AuthContext } from "../auth/auth.repository.js";
+import { printOrder } from "./order.print.js";
 
 let f: Factory;
 let stranger: Awaited<ReturnType<typeof signInAs>>;
@@ -13,7 +17,10 @@ beforeAll(async () => {
   f = await createFactory("Purchase");
   stranger = await signInAs((await createTestCompany("Purchase 2")).admin.email);
 });
-afterAll(() => f.expectBooksToAgree());
+afterAll(async () => {
+  await closePrinter();
+  await f.expectBooksToAgree();
+});
 
 const codeOf = (res: { body: { error?: { code: string } } }) => res.body.error?.code;
 
@@ -132,6 +139,58 @@ describe("purchase orders", () => {
     expect(rows.filter((row) => String(row[0]).startsWith("PO-"))).toHaveLength(1);
     expect((await f.store.get("/purchase-orders/export")).status).toBe(403);
   });
+
+  it("are printed for the supplier once approved, in both languages", async () => {
+    const supplierId = await f.supplier({
+      name: "ক্ষুদ্র <b>সাপ্লায়ার</b>",
+      address: "Example Road, Dhaka",
+      mobile: "01700000000",
+    });
+    const [a, b] = [await f.item(), await f.item("PACKAGING")];
+    const lines = [
+      { ...f.lineOf(a, "1000", "123.4567"), discount: "456.70", taxRate: "15" },
+      f.lineOf(b, "3", "100"),
+    ];
+    const extra = { landedCost: "700", note: "Before noon" };
+    const body = f.orderBody(supplierId, lines, extra);
+    await f.ok(f.admin.post("/purchase-orders", body));
+    const path = `/purchase-orders/${body.id}`;
+    expect(codeOf(await f.admin.get(`${path}/pdf`))).toBe("WRONG_STATUS");
+    await f.ok(f.admin.post(`${path}/submit`));
+    expect(codeOf(await f.admin.get(`${path}/pdf`))).toBe("WRONG_STATUS");
+    await f.ok(f.admin.post(`${path}/approve`));
+
+    for (const language of ["en", "bn"]) {
+      const res = await f.admin.download(`${path}/pdf?language=${language}`);
+      expect(res.status).toBe(200);
+      expect(res.headers["content-type"]).toBe("application/pdf");
+      expect(res.body.subarray(0, 5).toString()).toBe("%PDF-");
+    }
+    expect((await f.store.download(`${path}/pdf`)).status).toBe(200);
+    expect((await f.sales.get(`${path}/pdf`)).status).toBe(403);
+    expect((await stranger.get(`${path}/pdf`)).status).toBe(404);
+
+    const textFor = async (permissions: string[], language: "en" | "bn") => {
+      const auth = { companyId: f.companyId, permissions } as unknown as AuthContext;
+      const { page } = await printOrder(auth, body.id, await startPrint(f.companyId, language));
+      return page.text.slice(page.text.indexOf("<body>"));
+    };
+    // 1,000 at 123.4567 is 1,23,456.70. Less 456.70 is 1,23,000, and 15% of that is 18,450.
+    const paper = await textFor(["cost.view"], "en");
+    for (const text of [
+      "123.4567", "1,41,450.00", "৳1,23,756.70", "− ৳456.70", "৳18,450.00", "৳700.00", "৳1,42,450.00",
+      "ক্ষুদ্র &lt;b&gt;সাপ্লায়ার&lt;/b&gt;", "Example Road, Dhaka", "01700000000", "Before noon",
+    ]) expect(paper).toContain(text);
+    expect(await textFor(["cost.view"], "bn")).toContain("৳১,৪২,৪৫০.০০");
+
+    // The store sees what comes, and not what it costs.
+    const list = await textFor([], "en");
+    expect(list).toContain("1,000 ");
+    expect(list).not.toMatch(/৳|123\.4567|Unit price|Amount|Total/);
+
+    await f.ok(f.admin.post(`${path}/cancel`, { reason: "Not needed any more" }));
+    expect(codeOf(await f.admin.get(`${path}/pdf`))).toBe("WRONG_STATUS");
+  }, 60_000);
 
   it("refuse what makes no sense", async () => {
     const item = await f.item();

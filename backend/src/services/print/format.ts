@@ -9,6 +9,10 @@ export function formatsFor(language: Language) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+  const price = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 6,
+  });
   const quantity = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 });
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
   const time = new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone: "Asia/Dhaka" });
@@ -23,6 +27,8 @@ export function formatsFor(language: Language) {
   return {
     amount: (value: string) => amount.format(text(value)),
     money: (value: string) => `৳${amount.format(text(value))}`,
+    /** What one unit costs. Not rounded, so quantity times price is the amount next to it. */
+    price: (value: string) => price.format(text(value)),
     quantity: (value: string) => quantity.format(text(value)),
     percent: (value: string) => `${quantity.format(text(value))}%`,
     count: (value: number) => quantity.format(value),
