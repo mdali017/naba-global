@@ -189,3 +189,44 @@ test.describe("in Bangla", () => {
     await proof(page, "dashboard/07-bangla-dark");
   });
 });
+
+test.describe("the figures on top", () => {
+  test.use({ storageState: sessionFile("admin") });
+
+  for (const locale of ["en", "bn"]) {
+    test(`stay on one line in ${locale}, also with crores`, async ({ page, baseURL }) => {
+      await page.context().addCookies([{ name: "naba_locale", value: locale, url: baseURL! }]);
+      for (const [net, profit] of [
+        ["21620.00", "5818.00"],
+        ["888888888.88", "-88888888.88"],
+      ]) {
+        await page.route("**/api/v1/dashboard?*", async (route) => {
+          const response = await route.fetch();
+          const body = await response.json();
+          body.data.sales.net = net;
+          body.data.result.profit = profit;
+          await route.fulfill({ response, json: body });
+        });
+        await page.goto("/");
+        const amounts = page.locator("main a").getByText(/^-?৳?[\d০-৯,]+\.[\d০-৯]{2}৳?$/);
+        await expect(amounts).toHaveCount(4);
+        for (const width of [320, 360, 375, 640, 768, 1024, 1100, 1211, 1280, 1440, 1920]) {
+          await page.setViewportSize({ width, height: 800 });
+          const broken = await amounts.evaluateAll((items) =>
+            items
+              .filter((item) => {
+                const text = document.createRange();
+                text.selectNodeContents(item);
+                const room = item.closest("a")!.getBoundingClientRect();
+                const lines = new Set([...text.getClientRects()].map((line) => Math.round(line.top)));
+                return lines.size > 1 || text.getBoundingClientRect().right > room.right;
+              })
+              .map((item) => item.textContent),
+          );
+          expect(broken, `${net} at ${width}px`).toEqual([]);
+        }
+        await page.unrouteAll();
+      }
+    });
+  }
+});

@@ -236,27 +236,32 @@ function Headline({ figures }: { figures: Dashboard }) {
     },
   ].filter((card) => card !== undefined);
   if (cards.length === 0) return null;
+  const longest = Math.max(...cards.map(({ value }) => format.money(value).length));
 
   return (
-    <div
-      className={clsx(
-        "grid grid-cols-1 gap-4 min-[22.5rem]:grid-cols-2",
-        cards.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4",
-      )}
-    >
-      {cards.map(({ label, value, notes, href }) => (
-        <StatCard
-          key={label}
-          label={label}
-          value={format.money(value)}
-          href={href}
-          note={notes.map((note) => (
-            <span key={note} className="block">
-              {note}
-            </span>
-          ))}
-        />
-      ))}
+    // The room beside the menu decides how many fit in a row, not the width of the screen.
+    <div className="@container">
+      <div
+        className={clsx(
+          "grid grid-cols-1 gap-4 min-[22.5rem]:grid-cols-2",
+          cards.length === 3 ? "@xl:grid-cols-3" : "@3xl:grid-cols-4",
+        )}
+      >
+        {cards.map(({ label, value, notes, href }) => (
+          <StatCard
+            key={label}
+            label={label}
+            value={format.money(value)}
+            oneLineFor={longest}
+            href={href}
+            note={notes.map((note) => (
+              <span key={note} className="block">
+                {note}
+              </span>
+            ))}
+          />
+        ))}
+      </div>
     </div>
   );
 }
