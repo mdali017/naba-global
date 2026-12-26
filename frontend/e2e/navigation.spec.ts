@@ -24,6 +24,29 @@ test.describe("finding the way", () => {
     await expect(page).toHaveURL("/");
   });
 
+  test("the menu opens one group at a time", async ({ page }) => {
+    await page.goto("/employees");
+    const menu = page.getByRole("navigation", { name: "Main menu" });
+    const group = (name: string) => menu.getByRole("button", { name });
+    const openGroups = menu.locator("button[aria-expanded=true]");
+    await expect(openGroups).toHaveText(["People"]);
+
+    await group("Finance").click();
+    await expect(openGroups).toHaveText(["Finance"]);
+    await group("Finance").click();
+    await expect(openGroups).toHaveCount(0);
+    await group("Sales").click();
+    await menu.getByRole("link", { name: "Orders" }).click();
+    await expect(page).toHaveURL("/orders");
+    await expect(openGroups).toHaveText(["Sales"]);
+
+    // A link outside the menu takes the menu along.
+    await page.getByRole("banner").getByRole("button", { name: /^Notifications/ }).click();
+    await page.locator("#notices").getByRole("link", { name: "Products low on stock" }).click();
+    await expect(page).toHaveURL("/inventory?low=true");
+    await expect(openGroups).toHaveText(["Factory"]);
+  });
+
   test("a new record opens on top of its list, and says when it is saved", async ({ page }) => {
     const name = unique("Dialog Supplier");
     await page.goto("/suppliers?sort=name&order=desc");

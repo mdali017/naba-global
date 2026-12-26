@@ -35,10 +35,17 @@ export function SidebarNav({ collapsed = false, onExpand, onNavigate }: SidebarN
   const appT = useTranslations("App");
   const pathname = usePathname();
   const { permissions, platform } = useSession();
-  // The group holding the current page is open unless the user closed it.
-  const [toggled, setToggled] = useState<Partial<Record<NavLabel, boolean>>>({});
+  /** What someone opened or closed by hand. Counts until they go to another page. */
+  const [chosen, setChosen] = useState<{ on: string; group?: NavLabel }>();
 
   const topLinks = platform ? platformLinks : [dashboardLink];
+  const groups = visibleNavGroups(permissions).map((group) => ({
+    ...group,
+    active: group.links.some((link) => isActivePath(pathname, link.href)),
+  }));
+  // One group at a time, so the menu stays short: the one with the current page, or the chosen one.
+  const openGroup =
+    chosen?.on === pathname ? chosen.group : groups.find(({ active }) => active)?.label;
 
   return (
     <nav aria-label={appT("mainMenu")} className="flex-1 overflow-y-auto overscroll-contain p-3">
@@ -66,9 +73,8 @@ export function SidebarNav({ collapsed = false, onExpand, onNavigate }: SidebarN
           );
         })}
 
-        {visibleNavGroups(permissions).map((group) => {
-          const active = group.links.some((link) => isActivePath(pathname, link.href));
-          const open = !collapsed && (toggled[group.label] ?? active);
+        {groups.map(({ active, ...group }) => {
+          const open = !collapsed && openGroup === group.label;
           const Icon = group.icon;
 
           return (
@@ -78,7 +84,7 @@ export function SidebarNav({ collapsed = false, onExpand, onNavigate }: SidebarN
                 aria-expanded={open}
                 title={collapsed ? t(group.label) : undefined}
                 onClick={() => {
-                  setToggled((current) => ({ ...current, [group.label]: !open }));
+                  setChosen({ on: pathname, group: open ? undefined : group.label });
                   if (collapsed) onExpand?.();
                 }}
                 className={clsx(

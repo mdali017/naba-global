@@ -5,11 +5,16 @@ import { Bell } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { useSession } from "@/lib/session-context";
 import { useFormatters } from "@/lib/use-formatters";
 import { noticesKey, useNotices } from "./api";
 import { NoticeList } from "./notice-list";
+import { allSeen, stillSeen, unseenOf, useSeen } from "./seen";
 
-/** The bell at the top of every page. Its number is how many things need attention. */
+/**
+ * The bell at the top of every page. Its number is how many things are new since the list was
+ * last opened. The list itself keeps everything that still needs attention.
+ */
 export function NotificationBell() {
   const t = useTranslations("Notices");
   const format = useFormatters();
@@ -17,24 +22,32 @@ export function NotificationBell() {
   const pathname = usePathname();
   const listRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const { data: notices = [] } = useNotices();
-  const count = format.number(notices.length);
+  const { user, company } = useSession();
+  const { data: notices } = useNotices();
+  const [seen, remember] = useSeen(`${company.id}:${user.id}`);
+  const unseen = unseenOf(notices ?? [], seen).length;
+  const count = format.number(unseen);
 
   // The bell stays while pages come and go, so it looks again by itself when it is out of date.
   useEffect(() => {
     void client.refetchQueries({ queryKey: noticesKey, stale: true });
   }, [client, pathname]);
 
+  // After every render, but it only writes when something changed.
+  useEffect(() => {
+    if (notices) remember(open ? allSeen(notices) : stillSeen(notices, seen));
+  });
+
   return (
     <>
       <button
         type="button"
         popoverTarget="notices"
-        aria-label={notices.length > 0 ? t("bell", { count }) : t("title")}
+        aria-label={unseen > 0 ? t("bell", { count }) : t("title")}
         className="relative grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-hover hover:text-text"
       >
         <Bell aria-hidden className="size-5" />
-        {notices.length > 0 && (
+        {unseen > 0 && (
           <span
             aria-hidden
             className="absolute top-1 right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-xs font-semibold text-on-primary"

@@ -115,16 +115,23 @@ test.describe("a company of its own", () => {
     await page.getByLabel("Period").selectOption({ label: "This month" });
     await expect(page).toHaveURL("/");
 
-    // The bell knows about the order that waits, and forgets it when it is approved.
+    // The bell tells about the order that waits until the list was opened, and the list keeps it
+    // until it is approved.
     const bell = page.getByRole("button", { name: /^Notifications/ });
     await expect(bell).toHaveAccessibleName("Notifications: 1");
     await bell.click();
     await proof(page, "dashboard/04-notifications");
+    await expect(bell).toHaveAccessibleName("Notifications");
     await page.locator("#notices").getByRole("link", { name: "Orders waiting for approval" }).click();
     await expect(page).toHaveURL("/orders?status=PENDING");
+    await page.reload();
+    await expect(rowOf(page, dealer.name)).toHaveCount(1);
+    await expect(bell).toHaveAccessibleName("Notifications");
     await rowOf(page, dealer.name).getByRole("link").click();
     await act(page, "Approve");
     await expect(page.getByText("Approved", { exact: true })).toBeVisible();
+    // Something new: the order can be delivered.
+    await expect(bell).toHaveAccessibleName("Notifications: 1");
     await bell.click();
     const notices = page.locator("#notices");
     await expect(notices.getByText("Orders waiting for approval")).toHaveCount(0);
