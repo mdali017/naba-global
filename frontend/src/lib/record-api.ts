@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale } from "next-intl";
 import { api, apiPage } from "./api-client";
+import type { SuccessText } from "./success";
 import { pickParams } from "./use-list-params";
 
 const commonParams = ["search", "status", "sort", "order"];
@@ -12,10 +13,14 @@ const commonParams = ["search", "status", "sort", "order"];
 export function recordApi<Row, Detail, Input>(name: string, filters: string[] = []) {
   const listParams = [...commonParams, ...filters];
 
-  function useChange<Value, Result>(change: (value: Value) => Promise<Result>) {
+  function useChange<Value, Result>(
+    change: (value: Value) => Promise<Result>,
+    success: SuccessText = "saved",
+  ) {
     const client = useQueryClient();
     return useMutation({
       mutationFn: change,
+      meta: { success },
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: [name] });
         // Saving can add to the lists, and linking an employee changes the users.
@@ -38,12 +43,15 @@ export function recordApi<Row, Detail, Input>(name: string, filters: string[] = 
       useQuery({ queryKey: [name, "one", id], queryFn: () => api<Detail>(`/${name}/${id}`) }),
     /** Without an id it adds a new record and returns its id. */
     useSave: (id?: string) =>
-      useChange((body: Input) =>
-        id
-          ? api(`/${name}/${id}`, { method: "PATCH", body }).then(() => ({ id }))
-          : api<{ id: string }>(`/${name}`, { method: "POST", body }),
+      useChange(
+        (body: Input) =>
+          id
+            ? api(`/${name}/${id}`, { method: "PATCH", body }).then(() => ({ id }))
+            : api<{ id: string }>(`/${name}`, { method: "POST", body }),
+        id ? "saved" : "added",
       ),
-    useRemove: () => useChange((id: string) => api(`/${name}/${id}`, { method: "DELETE" })),
+    useRemove: () =>
+      useChange((id: string) => api(`/${name}/${id}`, { method: "DELETE" }), "deleted"),
     /** For any other change of one record, such as its picture. */
     useChange,
     useExportPath: (params: URLSearchParams) => {

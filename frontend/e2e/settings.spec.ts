@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { rowOf, unique } from "./helpers";
+import { expect } from "@playwright/test";
+import { pressSave, rowOf, test, unique } from "./helpers";
 import { proof } from "./proof";
 import { sessionFile } from "./users";
 
@@ -16,8 +16,7 @@ test.describe("company admin", () => {
     await page.goto("/settings");
     await page.getByLabel("Address").fill(address);
     await page.getByLabel("BIN (VAT registration)").fill("000000000-0000");
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText("Saved.")).toBeVisible();
+    await pressSave(page);
     await proof(page, "settings/01-company");
     await page.reload();
     await expect(page.getByLabel("Address")).toHaveValue(address);

@@ -39,7 +39,7 @@ export function NewOrderPage() {
         backHref="/orders"
         save={create}
         onSave={(input) =>
-          create.mutate({ ...input, id }, { onSuccess: () => router.push(`/orders/${id}`) })
+          create.mutate({ ...input, id }, { onSuccess: () => router.replace(`/orders/${id}`) })
         }
       />
     </>
@@ -61,7 +61,7 @@ export function EditOrderPage({ id }: { id: string }) {
             order={data}
             backHref={href}
             save={update}
-            onSave={(input) => update.mutate(input, { onSuccess: () => router.push(href) })}
+            onSave={(input) => update.mutate(input, { onSuccess: () => router.replace(href) })}
           />
         )}
       </QueryState>

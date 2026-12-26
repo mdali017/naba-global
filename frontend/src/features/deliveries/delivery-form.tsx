@@ -68,7 +68,7 @@ function DeliveryForOrder({ orderId }: { orderId: string }) {
           backHref="/deliveries"
           save={create}
           onSave={(input) =>
-            create.mutate({ ...input, id }, { onSuccess: () => router.push(`/deliveries/${id}`) })
+            create.mutate({ ...input, id }, { onSuccess: () => router.replace(`/deliveries/${id}`) })
           }
         />
       )}
@@ -100,7 +100,7 @@ function EditDelivery({ delivery }: { delivery: DeliveryDetail }) {
           delivery={delivery}
           backHref={href}
           save={update}
-          onSave={(input) => update.mutate(input, { onSuccess: () => router.push(href) })}
+          onSave={(input) => update.mutate(input, { onSuccess: () => router.replace(href) })}
         />
       )}
     </QueryState>

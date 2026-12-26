@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { NotificationBell } from "@/features/notifications/notification-bell";
+import { BackProvider } from "@/lib/back-context";
 import { savePreference, type Theme } from "@/lib/preferences";
 import { useSession } from "@/lib/session-context";
 import { useTheme } from "@/lib/use-theme";
@@ -93,7 +94,7 @@ export function AppShell({ initialCollapsed, initialTheme, children }: AppShellP
           tabIndex={-1}
           className="mx-auto w-full max-w-360 flex-1 p-4 outline-none sm:p-6"
         >
-          {children}
+          <BackProvider>{children}</BackProvider>
         </main>
       </div>
     </div>

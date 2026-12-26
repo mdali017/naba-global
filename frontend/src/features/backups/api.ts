@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, apiPage, type Page } from "@/lib/api-client";
 import type { AmountText } from "@/lib/formatters";
+import type { SuccessText } from "@/lib/success";
 import type en from "@/messages/en.json";
 
 export type BackupProblem = keyof typeof en.Backups.problems;
@@ -84,14 +85,21 @@ export const useBackup = (id: string) =>
     refetchInterval: ({ state }) => whileRunning(state.data && [state.data]),
   });
 
-function useChange<Input>(change: (input: Input) => Promise<unknown>) {
+function useChange<Input>(change: (input: Input) => Promise<unknown>, success?: SuccessText) {
   const client = useQueryClient();
-  return useMutation({ mutationFn: change, onSuccess: () => void client.invalidateQueries() });
+  return useMutation({
+    mutationFn: change,
+    meta: { success },
+    onSuccess: () => void client.invalidateQueries(),
+  });
 }
 
+/** The list itself shows how far the backup is. */
 export const useMakeBackup = () => useChange(() => api("/backups", { method: "POST" }));
 
 export const useAskRestore = (id: string) =>
-  useChange((body: { id: string; reason: string }) =>
-    api(`/backups/${id}/restore`, { method: "POST", body }),
+  useChange(
+    (body: { id: string; reason: string }) =>
+      api(`/backups/${id}/restore`, { method: "POST", body }),
+    "asked",
   );

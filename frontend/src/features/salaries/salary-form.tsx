@@ -33,7 +33,7 @@ export function NewSalaryPage() {
         onSave={(input) =>
           create.mutate(
             { ...input, id },
-            { onSuccess: () => router.push(`/salary-payments/${id}`) },
+            { onSuccess: () => router.replace(`/salary-payments/${id}`) },
           )
         }
       />
@@ -56,7 +56,7 @@ export function EditSalaryPage({ id }: { id: string }) {
             salary={data}
             backHref={href}
             save={update}
-            onSave={(input) => update.mutate(input, { onSuccess: () => router.push(href) })}
+            onSave={(input) => update.mutate(input, { onSuccess: () => router.replace(href) })}
           />
         )}
       </QueryState>

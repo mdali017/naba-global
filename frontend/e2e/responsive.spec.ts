@@ -1,6 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { pagesOfDocuments } from "./documents";
-import { newDealer, newItem, onboard, sold, unique } from "./helpers";
+import { newDealer, newItem, onboard, sold, test, unique } from "./helpers";
 import { baseURL } from "../playwright.config";
 import { proof } from "./proof";
 import { type Role, sessionFile } from "./users";
@@ -315,6 +315,31 @@ test.describe("dialogs", () => {
       await expect(dialog).toBeVisible();
       await proof(page, `phone/03-edit-user-${locale}-${theme}`);
       expect(await findOverflow(page)).toEqual([]);
+    });
+  }
+});
+
+test.describe("forms on top of a page", () => {
+  test.use({ storageState: sessionFile("admin") });
+
+  for (const [locale, theme] of [["en", "light"], ["bn", "dark"]] as const) {
+    test(`fit every screen in ${locale}, ${theme}`, async ({ page, baseURL }) => {
+      await page.context().addCookies([{ name: "naba_theme", value: theme, url: baseURL! }]);
+      for (const path of ["/products", "/dealers", "/orders", "/purchase-orders", "/accounts", "/users/roles"]) {
+        await open(page, path, 320, locale);
+        await page.getByRole("main").locator(`a[href="${path}/new"]`).click();
+        const form = page.getByRole("dialog");
+        await expect(form.locator('button[type="submit"]'), path).toBeInViewport({ ratio: 1 });
+        await expect(form.getByRole("status").locator(".sr-only"), path).toHaveCount(0);
+        await proof(page, `navigation/03-form${path.replaceAll("/", "-")}-${locale}-${theme}`);
+        for (const width of widths) {
+          await page.setViewportSize({ width, height: 800 });
+          expect(await findOverflow(page), `${path} at ${width}px`).toEqual([]);
+          const inside = await form.evaluate((box) => box.scrollWidth - box.clientWidth);
+          expect(inside, `${path} at ${width}px`).toBe(0);
+          if (width < 768) expect(await findSmallTargets(page), path).toEqual([]);
+        }
+      }
     });
   }
 });

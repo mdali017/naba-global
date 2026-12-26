@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  type MutationMeta,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { AuditRecord } from "@/features/audit-log/api";
 import {
   type RestoreRequest,
@@ -8,6 +14,7 @@ import {
 import type { PasswordLink } from "@/features/users/types";
 import { api, apiPage } from "@/lib/api-client";
 import type { ActionInput } from "@/lib/document-api";
+import { stepDone } from "@/lib/success";
 import { pickParams } from "@/lib/use-list-params";
 
 export type Company = {
@@ -126,10 +133,15 @@ type Health = {
 export const useHealth = () =>
   useQuery({ queryKey: [key, "health"], queryFn: () => api<Health>("/platform/health") });
 
-function usePlatformChange<Input, Result>(change: (input: Input) => Promise<Result>) {
+/** Without `success` for what opens a password link or another page. */
+function usePlatformChange<Input, Result>(
+  change: (input: Input) => Promise<Result>,
+  success?: MutationMeta["success"],
+) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: change,
+    meta: { success },
     onSuccess: () => void client.invalidateQueries({ queryKey: [key] }),
   });
 }
@@ -143,16 +155,19 @@ export const useAddCompany = () =>
   );
 
 export const useSaveCompany = (id: string) =>
-  usePlatformChange((body: CompanyInput) =>
-    api(`/platform/companies/${id}`, { method: "PATCH", body }),
+  usePlatformChange(
+    (body: CompanyInput) => api(`/platform/companies/${id}`, { method: "PATCH", body }),
+    "saved",
   );
 
 export const useSetStatus = (id: string) =>
-  usePlatformChange(({ active, reason }: { active: boolean; reason: string }) =>
-    api(`/platform/companies/${id}/${active ? "activate" : "suspend"}`, {
-      method: "POST",
-      body: { reason },
-    }),
+  usePlatformChange(
+    ({ active, reason }: { active: boolean; reason: string }) =>
+      api(`/platform/companies/${id}/${active ? "activate" : "suspend"}`, {
+        method: "POST",
+        body: { reason },
+      }),
+    "saved",
   );
 
 export const useInviteAdmin = (id: string) =>
@@ -164,16 +179,23 @@ export const useOpenSupport = (id: string) =>
   usePlatformChange(() => api(`/platform/companies/${id}/support`, { method: "POST" }));
 
 export const useDecideRestore = (id: string) =>
-  usePlatformChange(({ path, body = {} }: ActionInput) =>
-    api(`/platform/restores/${id}/${path}`, { method: "POST", body }),
+  usePlatformChange(
+    ({ path, body = {} }: ActionInput) =>
+      api(`/platform/restores/${id}/${path}`, { method: "POST", body }),
+    (_result: unknown, { path }: ActionInput) => stepDone(path),
   );
 
 export const useSavePlan = (id?: string) =>
-  usePlatformChange((body: PlanInput) =>
-    id
-      ? api(`/platform/plans/${id}`, { method: "PATCH", body })
-      : api("/platform/plans", { method: "POST", body }),
+  usePlatformChange(
+    (body: PlanInput) =>
+      id
+        ? api(`/platform/plans/${id}`, { method: "PATCH", body })
+        : api("/platform/plans", { method: "POST", body }),
+    id ? "saved" : "added",
   );
 
 export const useDeletePlan = () =>
-  usePlatformChange((id: string) => api(`/platform/plans/${id}`, { method: "DELETE" }));
+  usePlatformChange(
+    (id: string) => api(`/platform/plans/${id}`, { method: "DELETE" }),
+    "deleted",
+  );

@@ -1,8 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ActiveField } from "@/components/shared/active-field";
+import { useLeave } from "@/components/shared/form-dialog";
 import { ImageField } from "@/components/shared/image-field";
 import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
@@ -49,7 +49,7 @@ function EmployeeForm({ employee }: { employee?: Employee }) {
   const dealersT = useTranslations("Dealers");
   const usersT = useTranslations("Users");
   const commonT = useTranslations("Common");
-  const router = useRouter();
+  const leave = useLeave("/employees");
   const editable = useSession().permissions.includes("employees.create");
   const save = employeesApi.useSave(employee?.id);
   const remove = employeesApi.useRemove();
@@ -70,7 +70,7 @@ function EmployeeForm({ employee }: { employee?: Employee }) {
         userId: optionalOf(form, "userId"),
         isActive: !employee || form.has("isActive"),
       },
-      { onSuccess: () => router.push("/employees") },
+      { onSuccess: leave },
     );
   }
 

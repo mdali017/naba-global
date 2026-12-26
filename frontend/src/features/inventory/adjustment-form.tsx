@@ -38,7 +38,7 @@ export function NewAdjustmentPage() {
         onSave={(input) =>
           create.mutate(
             { ...input, id },
-            { onSuccess: () => router.push(`/inventory/adjustments/${id}`) },
+            { onSuccess: () => router.replace(`/inventory/adjustments/${id}`) },
           )
         }
       />
@@ -61,7 +61,7 @@ export function EditAdjustmentPage({ id }: { id: string }) {
             adjustment={data}
             backHref={href}
             save={update}
-            onSave={(input) => update.mutate(input, { onSuccess: () => router.push(href) })}
+            onSave={(input) => update.mutate(input, { onSuccess: () => router.replace(href) })}
           />
         )}
       </QueryState>

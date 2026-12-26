@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 /** Saves a picture for the test report. Does nothing in a normal test run. */
 export async function proof(page: Page, name: string) {
@@ -8,5 +8,6 @@ export async function proof(page: Page, name: string) {
   if (!folder || (only && !only.includes(name.split("/")[0]!))) return;
   // Everything on the page has arrived, so no picture shows a half-loaded screen.
   await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await page.screenshot({ path: `${folder}/${name}.png`, animations: "disabled" });
 }

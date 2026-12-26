@@ -88,11 +88,6 @@ function SettingsForm({ settings }: { settings: SalesSettings }) {
           {option("blockOverdue", t("blockOverdueHint"))}
         </fieldset>
         {save.isError && <Alert>{errorText(save.error)}</Alert>}
-        {save.isSuccess && (
-          <p role="status" className="text-sm text-success">
-            {commonT("saved")}
-          </p>
-        )}
         {editable && (
           <FormActions>
             <Button type="submit" disabled={save.isPending}>

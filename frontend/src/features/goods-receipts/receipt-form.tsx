@@ -70,7 +70,7 @@ function ReceiptForOrder({ orderId }: { orderId: string }) {
           onSave={(input) =>
             create.mutate(
               { ...input, id, orderId },
-              { onSuccess: () => router.push(`/goods-receipts/${id}`) },
+              { onSuccess: () => router.replace(`/goods-receipts/${id}`) },
             )
           }
         />
@@ -103,7 +103,7 @@ function EditReceipt({ receipt }: { receipt: GoodsReceiptDetail }) {
           receipt={receipt}
           backHref={href}
           save={update}
-          onSave={(input) => update.mutate(input, { onSuccess: () => router.push(href) })}
+          onSave={(input) => update.mutate(input, { onSuccess: () => router.replace(href) })}
         />
       )}
     </QueryState>

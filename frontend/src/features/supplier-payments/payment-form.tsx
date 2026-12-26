@@ -39,7 +39,7 @@ export function NewPaymentPage() {
         onSave={(input) =>
           create.mutate(
             { ...input, id },
-            { onSuccess: () => router.push(`/supplier-payments/${id}`) },
+            { onSuccess: () => router.replace(`/supplier-payments/${id}`) },
           )
         }
       />
@@ -62,7 +62,7 @@ export function EditPaymentPage({ id }: { id: string }) {
             payment={data}
             backHref={href}
             save={update}
-            onSave={(input) => update.mutate(input, { onSuccess: () => router.push(href) })}
+            onSave={(input) => update.mutate(input, { onSuccess: () => router.replace(href) })}
           />
         )}
       </QueryState>

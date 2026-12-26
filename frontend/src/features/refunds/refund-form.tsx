@@ -33,7 +33,7 @@ export function NewRefundPage() {
         onSave={(input) =>
           create.mutate(
             { ...input, id },
-            { onSuccess: () => router.push(`/payments/refunds/${id}`) },
+            { onSuccess: () => router.replace(`/payments/refunds/${id}`) },
           )
         }
       />
@@ -56,7 +56,7 @@ export function EditRefundPage({ id }: { id: string }) {
             refund={data}
             backHref={href}
             save={update}
-            onSave={(input) => update.mutate(input, { onSuccess: () => router.push(href) })}
+            onSave={(input) => update.mutate(input, { onSuccess: () => router.replace(href) })}
           />
         )}
       </QueryState>

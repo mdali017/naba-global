@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type { AmountText } from "@/lib/formatters";
+import type { SuccessText } from "@/lib/success";
 
 type Named = { id: string; name: string };
 
@@ -74,14 +75,23 @@ const useList = <Row,>(name: string) =>
   useQuery({ queryKey: ["pricing", name], queryFn: () => api<Row>(`/pricing/${name}`) });
 
 /** Prices of orders depend on all of this, so everything is fetched again after a change. */
-function useChange<Value>(change: (value: Value) => Promise<unknown>) {
+function useChange<Value>(
+  change: (value: Value) => Promise<unknown>,
+  success: SuccessText = "saved",
+) {
   const client = useQueryClient();
-  return useMutation({ mutationFn: change, onSuccess: () => void client.invalidateQueries() });
+  return useMutation({
+    mutationFn: change,
+    meta: { success },
+    onSuccess: () => void client.invalidateQueries(),
+  });
 }
 
 function useSave<Input>(name: string, id?: string) {
-  return useChange((body: Input) =>
-    api(`/pricing/${name}${id ? `/${id}` : ""}`, { method: id ? "PATCH" : "POST", body }),
+  return useChange(
+    (body: Input) =>
+      api(`/pricing/${name}${id ? `/${id}` : ""}`, { method: id ? "PATCH" : "POST", body }),
+    id ? "saved" : "added",
   );
 }
 
@@ -92,7 +102,7 @@ export const useSaveSalesSettings = () =>
 export const useTaxRates = () => useList<TaxRate[]>("tax-rates");
 export const useAddTaxRate = () => useSave<TaxRateInput>("tax-rates");
 export const useRemoveTaxRate = () =>
-  useChange((id: string) => api(`/pricing/tax-rates/${id}`, { method: "DELETE" }));
+  useChange((id: string) => api(`/pricing/tax-rates/${id}`, { method: "DELETE" }), "deleted");
 
 export const useDiscountRules = () => useList<DiscountRule[]>("discount-rules");
 export const useSaveDiscountRule = (id?: string) => useSave<DiscountRuleInput>("discount-rules", id);

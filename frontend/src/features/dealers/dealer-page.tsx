@@ -1,11 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { ActiveField } from "@/components/shared/active-field";
 import { useBalanceText } from "@/components/shared/balance";
 import { ActionBar } from "@/components/shared/document-actions";
+import { useLeave } from "@/components/shared/form-dialog";
 import { OpeningBalance, OpeningFields, readOpening } from "@/components/shared/opening-balance";
 import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
@@ -142,7 +142,7 @@ function DealerForm({ dealer, places }: { dealer?: DealerDetail; places: Divisio
   const openingT = useTranslations("Opening");
   const creditT = useTranslations("CreditModes");
   const locale = useLocale();
-  const router = useRouter();
+  const leave = useLeave("/dealers");
   const { permissions } = useSession();
   const editable = permissions.includes("dealers.create");
   const mayPost = permissions.includes("accounts.post");
@@ -179,7 +179,7 @@ function DealerForm({ dealer, places }: { dealer?: DealerDetail; places: Divisio
         isActive: !dealer || form.has("isActive"),
         ...(opening && { openingBalance: opening.amount, openingDate: opening.date }),
       },
-      { onSuccess: () => router.push("/dealers") },
+      { onSuccess: leave },
     );
   }
 

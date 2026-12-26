@@ -31,6 +31,7 @@ function useSettingsChange<Input>(change: (input: Input) => Promise<unknown>) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: change,
+    meta: { success: "saved" },
     onSuccess: () => void client.invalidateQueries({ queryKey: ["settings"] }),
   });
 }

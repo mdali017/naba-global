@@ -3,10 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type SubmitEvent, useState } from "react";
+import { useLeave } from "@/components/shared/form-dialog";
+import { FormFooter } from "@/components/shared/form-footer";
 import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
 import { Alert } from "@/components/ui/alert";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FormActions, Modal } from "@/components/ui/modal";
 import { TextField } from "@/components/ui/text-field";
@@ -52,10 +54,9 @@ export function EditRolePage({ id }: { id: string }) {
 
 function RoleForm({ role, modules }: { role?: Role; modules: PermissionModule[] }) {
   const t = useTranslations("RolePages");
-  const commonT = useTranslations("Common");
-  const errorText = useApiErrorText();
   const roleName = useRoleName();
   const router = useRouter();
+  const leave = useLeave("/users/roles");
   const { permissions } = useSession();
   const [assignedOnly, setAssignedOnly] = useState(role?.assignedOnly ?? false);
   const [selected, setSelected] = useState(role?.permissions ?? []);
@@ -76,9 +77,9 @@ function RoleForm({ role, modules }: { role?: Role; modules: PermissionModule[] 
       { name, permissions: selected, assignedOnly },
       {
         onSuccess: () => {
-          router.push("/users/roles");
+          leave();
           // The menu depends on the user's own role, which may be this one.
-          router.refresh();
+          if (role) router.refresh();
         },
       },
     );
@@ -120,26 +121,16 @@ function RoleForm({ role, modules }: { role?: Role; modules: PermissionModule[] 
         onChange={setSelected}
       />
 
-      {save.isError && <Alert>{errorText(save.error)}</Alert>}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-        <div className="flex flex-col">
-          {editable && role && !role.systemKey && (
-            <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
-              {t("delete")}
-            </Button>
-          )}
-        </div>
-        <FormActions>
-          <ButtonLink variant="secondary" href="/users/roles">
-            {commonT(editable ? "cancel" : "back")}
-          </ButtonLink>
-          {editable && (
-            <Button type="submit" disabled={save.isPending || selected.length === 0}>
-              {commonT(save.isPending ? "saving" : "save")}
-            </Button>
-          )}
-        </FormActions>
-      </div>
+      <FormFooter
+        listHref="/users/roles"
+        editable={editable}
+        ready={selected.length > 0}
+        save={save}
+        onDelete={
+          editable && role && !role.systemKey ? () => setConfirmingDelete(true) : undefined
+        }
+        deleteLabel={t("delete")}
+      />
 
       {confirmingDelete && role && (
         <DeleteRoleDialog role={role} onClose={() => setConfirmingDelete(false)} />
@@ -168,7 +159,7 @@ function DeleteRoleDialog({ role, onClose }: { role: Role; onClose: () => void }
             variant="danger"
             disabled={remove.isPending}
             onClick={() =>
-              remove.mutate(role.id, { onSuccess: () => router.push("/users/roles") })
+              remove.mutate(role.id, { onSuccess: () => router.replace("/users/roles") })
             }
           >
             {t("delete")}

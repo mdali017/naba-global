@@ -1,10 +1,12 @@
 import {
   type InvalidateOptions,
   type InvalidateQueryFilters,
+  MutationCache,
   QueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
 import { ApiError } from "./api-client";
+import type { Success } from "./success";
 
 /** The API refused the request itself, so asking again gives the same answer. */
 const isRefusal = (error: Error) =>
@@ -25,8 +27,20 @@ class AppQueryClient extends QueryClient {
   }
 }
 
-export const createQueryClient = (): QueryClient =>
+/** `onSuccess` hears about every change that has a `success` text in its `meta`. */
+export const createQueryClient = (onSuccess?: (success: Success) => void): QueryClient =>
   new AppQueryClient({
+    mutationCache: new MutationCache({
+      onSuccess: (result, input, _before, { meta }) => {
+        const success = meta?.success;
+        if (!success) return;
+        onSuccess?.(
+          typeof success === "string"
+            ? { text: success }
+            : success(result as never, input as never),
+        );
+      },
+    }),
     defaultOptions: {
       queries: {
         staleTime: 30_000,

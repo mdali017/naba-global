@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, apiPage } from "@/lib/api-client";
+import type { SuccessText } from "@/lib/success";
 import { pickParams } from "@/lib/use-list-params";
 import type { PasswordLink, PermissionModule, Role, RoleInput, User, UserInput } from "./types";
 
@@ -27,11 +28,18 @@ export const usePermissionModules = () =>
     staleTime: Infinity,
   });
 
-/** A change to users also changes how many users a role has, and the other way around. */
-function useChange<Input, Result>(change: (input: Input) => Promise<Result>) {
+/**
+ * A change to users also changes how many users a role has, and the other way around.
+ * Without `success`: a new password link opens a dialog of its own.
+ */
+function useChange<Input, Result>(
+  change: (input: Input) => Promise<Result>,
+  success?: SuccessText,
+) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: change,
+    meta: { success },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["users"] });
       void client.invalidateQueries({ queryKey: ["roles"] });
@@ -45,22 +53,27 @@ export const useCreateUser = () =>
   useChange((body: UserInput) => api<NewUser>("/users", { method: "POST", body }));
 
 export const useUpdateUser = () =>
-  useChange(({ id, ...body }: UserInput & { id: string }) =>
-    api(`/users/${id}`, { method: "PATCH", body }),
+  useChange(
+    ({ id, ...body }: UserInput & { id: string }) => api(`/users/${id}`, { method: "PATCH", body }),
+    "saved",
   );
 
 export const useSetUserActive = () =>
-  useChange(({ id, active }: { id: string; active: boolean }) =>
-    api(`/users/${id}/${active ? "activate" : "deactivate"}`, { method: "POST" }),
+  useChange(
+    ({ id, active }: { id: string; active: boolean }) =>
+      api(`/users/${id}/${active ? "activate" : "deactivate"}`, { method: "POST" }),
+    "saved",
   );
 
 export const useCreatePasswordLink = () =>
   useChange((id: string) => api<PasswordLink>(`/users/${id}/password-link`, { method: "POST" }));
 
 export const useSaveRole = (id?: string) =>
-  useChange((body: RoleInput) =>
-    id ? api(`/roles/${id}`, { method: "PATCH", body }) : api("/roles", { method: "POST", body }),
+  useChange(
+    (body: RoleInput) =>
+      id ? api(`/roles/${id}`, { method: "PATCH", body }) : api("/roles", { method: "POST", body }),
+    id ? "saved" : "added",
   );
 
 export const useDeleteRole = () =>
-  useChange((id: string) => api(`/roles/${id}`, { method: "DELETE" }));
+  useChange((id: string) => api(`/roles/${id}`, { method: "DELETE" }), "deleted");

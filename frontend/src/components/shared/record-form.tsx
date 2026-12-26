@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, type SubmitEvent, useState } from "react";
 import { Alert } from "@/components/ui/alert";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { FormActions, Modal } from "@/components/ui/modal";
 import { useApiErrorText } from "@/lib/use-api-error-text";
+import { FormFooter } from "./form-footer";
 
 type Action = { isPending: boolean; error: Error | null };
 
@@ -41,26 +42,13 @@ export function RecordForm(props: RecordFormProps) {
         <fieldset disabled={!editable} className="min-w-0 space-y-4">
           {children}
         </fieldset>
-        {save.error && <Alert>{errorText(save.error)}</Alert>}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-          <div className="flex flex-col">
-            {editable && remove && (
-              <Button variant="danger" onClick={() => setConfirming(true)}>
-                {t("delete")}
-              </Button>
-            )}
-          </div>
-          <FormActions>
-            <ButtonLink variant="secondary" href={listHref}>
-              {t(editable ? "cancel" : "back")}
-            </ButtonLink>
-            {editable && (
-              <Button type="submit" disabled={save.isPending || !ready}>
-                {t(save.isPending ? "saving" : "save")}
-              </Button>
-            )}
-          </FormActions>
-        </div>
+        <FormFooter
+          listHref={listHref}
+          editable={editable}
+          ready={ready}
+          save={save}
+          onDelete={editable && remove ? () => setConfirming(true) : undefined}
+        />
       </form>
 
       {confirming && remove && (
@@ -78,7 +66,7 @@ export function RecordForm(props: RecordFormProps) {
               <Button
                 variant="danger"
                 disabled={remove.isPending}
-                onClick={() => remove.onConfirm(() => router.push(listHref))}
+                onClick={() => remove.onConfirm(() => router.replace(listHref))}
               >
                 {t("delete")}
               </Button>

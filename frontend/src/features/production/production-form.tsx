@@ -37,7 +37,7 @@ export function NewProductionPage() {
         backHref="/production"
         save={create}
         onSave={(input) =>
-          create.mutate({ ...input, id }, { onSuccess: () => router.push(`/production/${id}`) })
+          create.mutate({ ...input, id }, { onSuccess: () => router.replace(`/production/${id}`) })
         }
       />
     </>
@@ -59,7 +59,7 @@ export function EditProductionPage({ id }: { id: string }) {
             production={data}
             backHref={href}
             save={update}
-            onSave={(input) => update.mutate(input, { onSuccess: () => router.push(href) })}
+            onSave={(input) => update.mutate(input, { onSuccess: () => router.replace(href) })}
           />
         )}
       </QueryState>

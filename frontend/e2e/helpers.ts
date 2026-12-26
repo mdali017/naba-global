@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { type Browser, expect, type Page } from "@playwright/test";
+import { test as base, type Browser, expect, type Page } from "@playwright/test";
 import { baseURL } from "../playwright.config";
 import { proof } from "./proof";
 import { password } from "./users";
@@ -8,9 +8,32 @@ export const unique = (name: string) => `${name} ${randomUUID().slice(0, 8)}`;
 export const newEmail = () => `${randomUUID()}@example.test`;
 export const rowOf = (page: Page, name: string) => page.getByRole("row").filter({ hasText: name });
 
+/** Closes the message about a saved change whenever it is in the way, like someone in a hurry. */
+const closeMessages = (page: Page) =>
+  page.addLocatorHandler(page.getByRole("alertdialog"), async (message) => {
+    // It may have closed by itself in the meantime.
+    await message.getByRole("button").click({ timeout: 1000 }).catch(() => {});
+  });
+
+/** The usual test. Messages about saved changes have tests of their own in navigation.spec.ts. */
+export const test = base.extend({
+  page: async ({ page }, run) => {
+    await closeMessages(page);
+    await run(page);
+  },
+});
+
+/** Presses Save and waits until the API has taken it. */
+export async function pressSave(page: Page) {
+  const saved = page.waitForResponse((response) => response.request().method() !== "GET");
+  await page.getByRole("button", { name: "Save" }).click();
+  expect((await saved).ok()).toBe(true);
+}
+
 /** Signs in on a device of their own, with a new password when they come through a link. */
 export async function signInElsewhere(browser: Browser, email: string, link?: string) {
   const page = await (await browser.newContext({ storageState: undefined })).newPage();
+  await closeMessages(page);
   const secret = link ? "my-own-password" : password;
   if (link) {
     await page.goto(link);

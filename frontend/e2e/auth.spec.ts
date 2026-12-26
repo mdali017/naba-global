@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { test } from "./helpers";
 import { emailOf, password, sessionFile } from "./users";
 
 async function fillAndSubmit(page: Page, email: string, secret: string) {

@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { newEmail, onboard, rowOf, signInElsewhere, unique } from "./helpers";
+import { expect } from "@playwright/test";
+import { newEmail, onboard, rowOf, signInElsewhere, test, unique } from "./helpers";
 import { proof } from "./proof";
 import { emailOf, sessionFile } from "./users";
 

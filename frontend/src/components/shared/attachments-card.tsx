@@ -34,10 +34,12 @@ export function AttachmentsCard({ path, mayAdd, mayRemove }: AttachmentsCardProp
   const add = useMutation({
     mutationFn: (file: File) =>
       api(`${path}/files?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file }),
+    meta: { success: "uploaded" },
     onSuccess,
   });
   const remove = useMutation({
     mutationFn: (id: string) => api(`${path}/files/${id}`, { method: "DELETE" }),
+    meta: { success: "deleted" },
     onSuccess,
   });
   const error = add.error ?? remove.error;

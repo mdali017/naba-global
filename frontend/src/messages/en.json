@@ -215,6 +215,27 @@
     "open": "Open",
     "openRecord": "Open {name}"
   },
+  "Success": {
+    "title": "Success!",
+    "added": "It has been added.",
+    "saved": "Saved.",
+    "savedNumber": "{number} is saved.",
+    "deleted": "Deleted.",
+    "submit": "Sent for approval.",
+    "send-back": "Sent back for correction.",
+    "approve": "Approved.",
+    "post": "Posted.",
+    "reverse": "Reversed.",
+    "cancel": "Cancelled.",
+    "reject": "Turned down.",
+    "close": "The rest is closed.",
+    "review": "Checked.",
+    "credit": "Credited to the dealer.",
+    "pay": "Paid.",
+    "bounce": "Recorded as bounced.",
+    "asked": "Your request is sent.",
+    "uploaded": "The file is added."
+  },
   "List": {
     "search": "Search",
     "all": "All",
@@ -229,7 +250,8 @@
     "from": "From",
     "to": "To",
     "showFilters": "Filters",
-    "hideFilters": "Hide filters"
+    "hideFilters": "Hide filters",
+    "filtersInUse": "{count} in use"
   },
   "Users": {
     "usersTab": "Users",

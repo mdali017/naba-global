@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { type Column, DataTable } from "@/components/shared/data-table";
+import { Filters } from "@/components/shared/filter-bar";
 import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
 import { StatCard } from "@/components/shared/stat-card";
@@ -90,7 +91,7 @@ function Book({ accounts }: { accounts: MoneyAccount[] }) {
   return (
     <div className="space-y-4">
       <Card title={t("bookTab")}>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <Filters className="">
           <SelectField
             label={t("account")}
             value={accountId}
@@ -112,7 +113,7 @@ function Book({ accounts }: { accounts: MoneyAccount[] }) {
             max={today()}
             onChange={(event) => event.target.value && change({ to: event.target.value })}
           />
-        </div>
+        </Filters>
       </Card>
       <QueryState query={book}>
         {(data) => (

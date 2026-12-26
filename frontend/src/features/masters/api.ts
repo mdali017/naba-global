@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
+import type { SuccessText } from "@/lib/success";
 
 export const masterKinds = [
   "category",
@@ -24,20 +25,32 @@ export const useMasters = (kind: MasterKind) =>
     queryFn: () => api<MasterValue[]>(`/masters/${kind}`),
   });
 
-function useMasterChange<Input>(kind: MasterKind, change: (input: Input) => Promise<unknown>) {
+function useMasterChange<Input>(
+  kind: MasterKind,
+  change: (input: Input) => Promise<unknown>,
+  success: SuccessText,
+) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: change,
+    meta: { success },
     onSuccess: () => void client.invalidateQueries({ queryKey: ["masters", kind] }),
   });
 }
 
 export const useSaveMaster = (kind: MasterKind, id?: string) =>
-  useMasterChange(kind, (body: MasterInput) =>
-    id
-      ? api(`/masters/${kind}/${id}`, { method: "PATCH", body })
-      : api(`/masters/${kind}`, { method: "POST", body }),
+  useMasterChange(
+    kind,
+    (body: MasterInput) =>
+      id
+        ? api(`/masters/${kind}/${id}`, { method: "PATCH", body })
+        : api(`/masters/${kind}`, { method: "POST", body }),
+    id ? "saved" : "added",
   );
 
 export const useDeleteMaster = (kind: MasterKind) =>
-  useMasterChange(kind, (id: string) => api(`/masters/${kind}/${id}`, { method: "DELETE" }));
+  useMasterChange(
+    kind,
+    (id: string) => api(`/masters/${kind}/${id}`, { method: "DELETE" }),
+    "deleted",
+  );

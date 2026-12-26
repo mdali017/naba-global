@@ -84,6 +84,7 @@ function OpeningDialog({
   const client = useQueryClient();
   const save = useMutation({
     mutationFn: (body: object) => api(`/${party}/${id}/opening-balance`, { method: "POST", body }),
+    meta: { success: "saved" },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: [party] });
       onClose();

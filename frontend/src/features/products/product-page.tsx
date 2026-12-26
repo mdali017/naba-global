@@ -1,11 +1,11 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { ActiveField } from "@/components/shared/active-field";
 import { type Column, DataTable } from "@/components/shared/data-table";
+import { useLeave } from "@/components/shared/form-dialog";
 import { ImageField } from "@/components/shared/image-field";
 import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
@@ -80,7 +80,7 @@ type UnitRow = { key: number; unit: { id: string; name: string } | null; factor:
 function ProductForm({ product }: { product?: ProductDetail }) {
   const t = useTranslations("Products");
   const typeT = useTranslations("ItemTypes");
-  const router = useRouter();
+  const leave = useLeave("/products");
   const { permissions } = useSession();
   const editable = permissions.includes("products.create");
   const seesCost = permissions.includes("cost.view");
@@ -124,7 +124,7 @@ function ProductForm({ product }: { product?: ProductDetail }) {
           .filter(({ id }) => textOf(form, `price-${id}`))
           .map(({ id }) => ({ listId: id, price: amountOf(form, `price-${id}`) })),
       },
-      { onSuccess: () => router.push("/products") },
+      { onSuccess: leave },
     );
   }
 

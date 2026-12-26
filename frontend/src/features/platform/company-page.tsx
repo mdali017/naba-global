@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type SubmitEvent, useState } from "react";
 import { type Column, DataTable } from "@/components/shared/data-table";
+import { useLeave } from "@/components/shared/form-dialog";
 import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
 import { RecordForm } from "@/components/shared/record-form";
@@ -95,7 +96,7 @@ const readTerms = (form: FormData): CompanyInput => ({
 
 export function NewCompanyPage() {
   const t = useTranslations("Platform");
-  const router = useRouter();
+  const leave = useLeave("/platform");
   const plans = usePlans();
   const add = useAddCompany();
   const [invited, setInvited] = useState<{ name: string; link: PasswordLink }>();
@@ -130,7 +131,7 @@ export function NewCompanyPage() {
         <PasswordLinkDialog
           name={invited.name}
           link={invited.link}
-          onClose={() => router.push("/platform")}
+          onClose={leave}
         />
       )}
     </>
@@ -181,7 +182,7 @@ function EditCompany({ company, plans }: { company: CompanyDetail; plans: Plan[]
       editable
       save={save}
       onSave={(form) =>
-        save.mutate(readTerms(form), { onSuccess: () => router.push("/platform") })
+        save.mutate(readTerms(form), { onSuccess: () => router.replace("/platform") })
       }
     >
       <Card title={t("terms")}>

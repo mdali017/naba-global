@@ -1,9 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ActiveField } from "@/components/shared/active-field";
 import { useBalanceText } from "@/components/shared/balance";
+import { useLeave } from "@/components/shared/form-dialog";
 import { OpeningBalance, OpeningFields, readOpening } from "@/components/shared/opening-balance";
 import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
@@ -74,7 +74,7 @@ function SupplierForm({ supplier }: { supplier?: SupplierDetail }) {
   const usersT = useTranslations("Users");
   const commonT = useTranslations("Common");
   const openingT = useTranslations("Opening");
-  const router = useRouter();
+  const leave = useLeave("/suppliers");
   const { permissions } = useSession();
   const mayPost = permissions.includes("accounts.post");
   const save = suppliersApi.useSave(supplier?.id);
@@ -96,7 +96,7 @@ function SupplierForm({ supplier }: { supplier?: SupplierDetail }) {
         isActive: !supplier || form.has("isActive"),
         ...(opening && { openingBalance: opening.amount, openingDate: opening.date }),
       },
-      { onSuccess: () => router.push("/suppliers") },
+      { onSuccess: leave },
     );
   }
 

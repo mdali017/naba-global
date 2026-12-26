@@ -42,7 +42,7 @@ export function NewAdvancePage() {
       accountId: textOf(form, "accountId"),
       reference: optionalOf(form, "reference"),
     };
-    create.mutate(input, { onSuccess: () => router.push(`${listHref}/${id}`) });
+    create.mutate(input, { onSuccess: () => router.replace(`${listHref}/${id}`) });
   }
 
   return (

@@ -57,7 +57,7 @@ function NewReturn({ receiptId }: { receiptId: string }) {
           onSave={(input) =>
             create.mutate(
               { ...input, id, receiptId },
-              { onSuccess: () => router.push(`/goods-receipts/returns/${id}`) },
+              { onSuccess: () => router.replace(`/goods-receipts/returns/${id}`) },
             )
           }
         />
@@ -90,7 +90,7 @@ function EditReturn({ row }: { row: PurchaseReturnDetail }) {
           row={row}
           backHref={href}
           save={update}
-          onSave={(input) => update.mutate(input, { onSuccess: () => router.push(href) })}
+          onSave={(input) => update.mutate(input, { onSuccess: () => router.replace(href) })}
         />
       )}
     </QueryState>

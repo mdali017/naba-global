@@ -118,7 +118,7 @@ function GoBack({ backup }: { backup: BackupDetail }) {
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const reason = textOf(new FormData(event.currentTarget), "reason");
-    ask.mutate({ id, reason }, { onSuccess: () => router.push("/settings/backups") });
+    ask.mutate({ id, reason }, { onSuccess: () => router.replace("/settings/backups") });
   }
 
   return (

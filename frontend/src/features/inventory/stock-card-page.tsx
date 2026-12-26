@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import { useTranslations } from "next-intl";
 import { type Column, DataTable } from "@/components/shared/data-table";
+import { Filters } from "@/components/shared/filter-bar";
 import { PageHeader } from "@/components/shared/page-header";
 import { Pagination } from "@/components/shared/pagination";
 import { QueryState } from "@/components/shared/query-state";
@@ -52,7 +53,7 @@ export function StockCardPage({ id }: { id: string }) {
           <div className="space-y-4">
             <Now card={card} />
             <Card title={t("card")}>
-              <div className="mb-5 grid gap-3 sm:max-w-md sm:grid-cols-2">
+              <Filters>
                 <TextField
                   label={listT("from")}
                   type="date"
@@ -67,7 +68,7 @@ export function StockCardPage({ id }: { id: string }) {
                   min={params.get("from") ?? undefined}
                   onChange={(event) => change({ to: event.target.value })}
                 />
-              </div>
+              </Filters>
               <div
                 aria-busy={query.isPlaceholderData}
                 className={clsx("transition-opacity", query.isPlaceholderData && "opacity-60")}

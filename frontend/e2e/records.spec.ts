@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { expect, type Page, test } from "@playwright/test";
-import { addUser, rowOf, signInElsewhere, unique } from "./helpers";
+import { expect, type Page } from "@playwright/test";
+import { addUser, rowOf, signInElsewhere, test, unique } from "./helpers";
 import { proof } from "./proof";
 import { sessionFile } from "./users";
 
@@ -39,8 +39,9 @@ test.describe("company admin", () => {
 
     await page.getByLabel("Dealer price", { exact: true }).fill("1300");
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page).toHaveURL("/products");
-    await page.goBack();
+    // Back on the list, which still has the search.
+    await expect(page).toHaveURL(`/products?search=${sku}`);
+    await rowOf(page, name).getByRole("link", { name: `Open ${name}` }).click();
     const history = page.getByRole("table", { name: "Price history" });
     await expect(history).toContainText("৳1,300.00");
     await expect(history).toContainText("৳1,200.50");

@@ -9,6 +9,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FormActions } from "@/components/ui/modal";
 import { useSession } from "@/lib/session-context";
 import { useApiErrorText } from "@/lib/use-api-error-text";
 import { type ModuleSetting, useModules, useSaveModules } from "./api";
@@ -66,13 +67,12 @@ function ModulesForm({ modules }: { modules: ModuleSetting[] }) {
         ))}
         {save.isError && <Alert>{errorText(save.error)}</Alert>}
         {editable && (
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-            <p role="status" className="text-sm text-success">
-              {save.isSuccess && commonT("saved")}
-            </p>
-            <Button type="submit" disabled={save.isPending}>
-              {commonT(save.isPending ? "saving" : "save")}
-            </Button>
+          <div className="mt-4">
+            <FormActions>
+              <Button type="submit" disabled={save.isPending}>
+                {commonT(save.isPending ? "saving" : "save")}
+              </Button>
+            </FormActions>
           </div>
         )}
       </Card>

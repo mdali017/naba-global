@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { act, rowOf, unique } from "./helpers";
+import { expect, type Page } from "@playwright/test";
+import { act, rowOf, test, unique } from "./helpers";
 import { proof } from "./proof";
 import { sessionFile } from "./users";
 

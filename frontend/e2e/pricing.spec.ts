@@ -1,5 +1,16 @@
-import { expect, type Page, test } from "@playwright/test";
-import { act, newDealer, newItem, onboard, rowOf, save, sold, unique } from "./helpers";
+import { expect, type Page } from "@playwright/test";
+import {
+  act,
+  newDealer,
+  newItem,
+  onboard,
+  pressSave,
+  rowOf,
+  save,
+  sold,
+  test,
+  unique,
+} from "./helpers";
 import { proof } from "./proof";
 import { sessionFile } from "./users";
 
@@ -29,8 +40,7 @@ test("discount, VAT and commission come together on one order", async ({ page, b
     await owner.getByLabel(label).check();
   }
   await owner.getByLabel("Highest discount by hand, in %").fill("5");
-  await owner.getByRole("button", { name: "Save" }).click();
-  await expect(owner.getByText("Saved.")).toBeVisible();
+  await pressSave(owner);
   await owner.getByRole("button", { name: "Add rate" }).click();
   await dialogOf(owner).getByLabel("Code", { exact: true }).fill("STD");
   await dialogOf(owner).getByLabel("Name").fill("Sample rate");

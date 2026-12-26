@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { CreditMode } from "@/features/dealers/api";
 import { api, apiPage, type Page } from "@/lib/api-client";
 import type { AmountText } from "@/lib/formatters";
+import type { SuccessText } from "@/lib/success";
 import { useFormatters } from "@/lib/use-formatters";
 import { pickParams } from "@/lib/use-list-params";
 
@@ -109,9 +110,16 @@ export const useReceivable = (dealerId: string) =>
     enabled: dealerId !== "",
   });
 
-function useChange<Value>(change: (value: Value) => Promise<unknown>) {
+function useChange<Value>(
+  change: (value: Value) => Promise<unknown>,
+  success: SuccessText = "saved",
+) {
   const client = useQueryClient();
-  return useMutation({ mutationFn: change, onSuccess: () => void client.invalidateQueries() });
+  return useMutation({
+    mutationFn: change,
+    meta: { success },
+    onSuccess: () => void client.invalidateQueries(),
+  });
 }
 
 export const useSettle = (dealerId: string) =>

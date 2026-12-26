@@ -101,9 +101,95 @@
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * Filters above a list: as many as fit on one line. The others wait behind a button, which is only
+ * there when something does not fit. Without measuring in the browser, so nothing jumps.
+ */
+@utility filter-fields {
+  @container filters (width < 26rem) {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    &:not([data-open]) > :nth-child(n + 2) {
+      display: none;
+    }
+    &:not(:has(> :nth-child(2))) + .filter-more {
+      display: none;
+    }
+  }
+  @container filters (26rem <= width < 40rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    &:not([data-open]) > :nth-child(n + 3) {
+      display: none;
+    }
+    &:not(:has(> :nth-child(3))) + .filter-more {
+      display: none;
+    }
+  }
+  @container filters (40rem <= width < 54rem) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    &:not([data-open]) > :nth-child(n + 4) {
+      display: none;
+    }
+    &:not(:has(> :nth-child(4))) + .filter-more {
+      display: none;
+    }
+  }
+  @container filters (54rem <= width < 68rem) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    &:not([data-open]) > :nth-child(n + 5) {
+      display: none;
+    }
+    &:not(:has(> :nth-child(5))) + .filter-more {
+      display: none;
+    }
+  }
+  @container filters (68rem <= width < 82rem) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    &:not([data-open]) > :nth-child(n + 6) {
+      display: none;
+    }
+    &:not(:has(> :nth-child(6))) + .filter-more {
+      display: none;
+    }
+  }
+  @container filters (width >= 82rem) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    &:not([data-open]) > :nth-child(n + 7) {
+      display: none;
+    }
+    &:not(:has(> :nth-child(7))) + .filter-more {
+      display: none;
+    }
+  }
+}
+
 @utility modal {
   &::backdrop {
     background: rgb(0 0 0 / 0.5);
+  }
+}
+
+/* A change went through: the dialog comes up, then its tick is drawn. */
+@utility success-pop {
+  &[open] {
+    animation: success-pop 220ms ease-out;
+  }
+}
+
+@utility success-tick {
+  stroke-dasharray: 1;
+  animation: success-tick 350ms 150ms ease-out both;
+}
+
+@keyframes success-pop {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+
+@keyframes success-tick {
+  from {
+    stroke-dashoffset: 1;
   }
 }
 

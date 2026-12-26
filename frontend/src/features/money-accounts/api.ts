@@ -21,6 +21,7 @@ export function useSaveMoneyAccount(id?: string) {
       id
         ? api(`/money-accounts/${id}`, { method: "PATCH", body })
         : api("/money-accounts", { method: "POST", body }),
+    meta: { success: id ? "saved" : "added" },
     onSuccess: () => void client.invalidateQueries({ queryKey: ["money-accounts"] }),
   });
 }

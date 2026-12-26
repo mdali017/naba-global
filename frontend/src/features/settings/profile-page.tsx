@@ -8,6 +8,7 @@ import { QueryState } from "@/components/shared/query-state";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FormActions } from "@/components/ui/modal";
 import { SelectField } from "@/components/ui/select-field";
 import { TextAreaField } from "@/components/ui/text-area-field";
 import { TextField } from "@/components/ui/text-field";
@@ -154,14 +155,11 @@ function ProfileForm({ profile }: { profile: Profile }) {
 
           {save.isError && <Alert>{errorText(save.error)}</Alert>}
           {editable && (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-              <p role="status" className="text-sm text-success">
-                {save.isSuccess && commonT("saved")}
-              </p>
+            <FormActions>
               <Button type="submit" disabled={save.isPending}>
                 {commonT(save.isPending ? "saving" : "save")}
               </Button>
-            </div>
+            </FormActions>
           )}
         </fieldset>
       </form>

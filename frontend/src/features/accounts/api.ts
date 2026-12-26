@@ -5,6 +5,7 @@ import type { MoneyKind } from "@/features/money-accounts/api";
 import { api, apiPage } from "@/lib/api-client";
 import { documentApi } from "@/lib/document-api";
 import type { AmountText } from "@/lib/formatters";
+import type { SuccessText } from "@/lib/success";
 import { pickParams } from "@/lib/use-list-params";
 import type en from "@/messages/en.json";
 
@@ -112,16 +113,25 @@ export const useChart = () =>
     queryFn: () => api<Account[]>("/accounts/chart"),
   });
 
-function useChange<Value>(change: (value: Value) => Promise<unknown>) {
+function useChange<Value>(
+  change: (value: Value) => Promise<unknown>,
+  success: SuccessText = "saved",
+) {
   const client = useQueryClient();
-  return useMutation({ mutationFn: change, onSuccess: () => void client.invalidateQueries() });
+  return useMutation({
+    mutationFn: change,
+    meta: { success },
+    onSuccess: () => void client.invalidateQueries(),
+  });
 }
 
 export const ownGroups = ["expense", "income", "loan", "asset", "capital"] as const;
 export type AccountInput = { name: string; group: (typeof ownGroups)[number]; isActive: boolean };
 export const useSaveAccount = (id?: string) =>
-  useChange((body: AccountInput) =>
-    api(`/accounts/chart${id ? `/${id}` : ""}`, { method: id ? "PATCH" : "POST", body }),
+  useChange(
+    (body: AccountInput) =>
+      api(`/accounts/chart${id ? `/${id}` : ""}`, { method: id ? "PATCH" : "POST", body }),
+    id ? "saved" : "added",
   );
 
 export type BookRow = {

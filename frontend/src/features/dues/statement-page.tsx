@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { type Column, DataTable } from "@/components/shared/data-table";
 import { ActionBar } from "@/components/shared/document-actions";
 import { ExportButton } from "@/components/shared/export-button";
+import { Filters } from "@/components/shared/filter-bar";
 import { PageHeader } from "@/components/shared/page-header";
 import { PrintButton } from "@/components/shared/print-button";
 import { QueryState } from "@/components/shared/query-state";
@@ -121,7 +122,7 @@ export function StatementPage({ id }: { id: string }) {
       />
       <div className="space-y-4">
         <Card title={t("period")}>
-          <div className="grid max-w-xl gap-4 sm:grid-cols-2">
+          <Filters className="">
             <TextField
               label={listT("from")}
               type="date"
@@ -136,7 +137,7 @@ export function StatementPage({ id }: { id: string }) {
               min={from}
               onChange={(event) => event.target.value && change({ to: event.target.value })}
             />
-          </div>
+          </Filters>
         </Card>
         <QueryState query={statement}>
           {(data) => {
