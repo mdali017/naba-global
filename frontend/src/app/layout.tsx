@@ -35,7 +35,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       data-theme={theme}
       className={`${poppins.variable} ${notoSansBengali.variable}`}
     >
-      <body>
+      <body suppressHydrationWarning>
         <NextIntlClientProvider>
           <QueryProvider>{children}</QueryProvider>
         </NextIntlClientProvider>
