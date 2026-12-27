@@ -33,12 +33,14 @@ export function DuesPage() {
   const paymentsT = useTranslations("Payments");
   const dealersT = useTranslations("Dealers");
   const listT = useTranslations("List");
+  const tableT = useTranslations("Table");
   const navT = useTranslations("Nav");
   const usersT = useTranslations("Users");
   const format = useFormatters();
   const { permissions, assignedOnly } = useSession();
   const [params, change] = useListParams();
   const dues = useDues(params);
+  const offset = dues.data ? (dues.data.page - 1) * dues.data.pageSize : 0;
   const exportPath = useDuesExportPath(params);
   const { data: executives = [] } = useExecutives();
   const { totals, followUpsDue = 0 } = dues.data ?? {};
@@ -50,6 +52,12 @@ export function DuesPage() {
       : t(key as "due");
 
   const columns: Column<DealerDue>[] = [
+    {
+      key: "serial",
+      header: tableT("serial"),
+      nowrap: true,
+      cell: (_, index) => format.number(offset + index + 1),
+    },
     {
       key: "name",
       header: dealersT("name"),

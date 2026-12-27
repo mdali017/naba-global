@@ -11,6 +11,7 @@ import { OpenLink } from "@/components/shared/open-link";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusSortFilters } from "@/components/shared/status-sort-filters";
 import { TwoLines } from "@/components/shared/two-lines";
+import { useFormatters } from "@/lib/use-formatters";
 import { useListParams } from "@/lib/use-list-params";
 import { type Supplier, suppliersApi } from "./api";
 
@@ -18,14 +19,23 @@ export function SuppliersPage() {
   const t = useTranslations("Suppliers");
   const dealersT = useTranslations("Dealers");
   const navT = useTranslations("Nav");
+  const tableT = useTranslations("Table");
   const usersT = useTranslations("Users");
   const commonT = useTranslations("Common");
+  const format = useFormatters();
   const balanceText = useBalanceText("suppliers");
   const [params, change] = useListParams();
   const suppliers = suppliersApi.useList(params);
+  const offset = suppliers.data ? (suppliers.data.page - 1) * suppliers.data.pageSize : 0;
   const exportPath = suppliersApi.useExportPath(params);
 
   const columns: Column<Supplier>[] = [
+    {
+      key: "serial",
+      header: tableT("serial"),
+      nowrap: true,
+      cell: (_, index) => format.number(offset + index + 1),
+    },
     {
       key: "name",
       header: usersT("name"),

@@ -33,6 +33,7 @@ export function UsersPage() {
   const t = useTranslations("Users");
   const navT = useTranslations("Nav");
   const listT = useTranslations("List");
+  const tableT = useTranslations("Table");
   const statusT = useTranslations("UserStatus");
   const commonT = useTranslations("Common");
   const format = useFormatters();
@@ -42,6 +43,7 @@ export function UsersPage() {
   const [dialog, setDialog] = useState<OpenDialog>();
   const users = useUsers(params);
   const roles = useRoles();
+  const offset = users.data ? (users.data.page - 1) * users.data.pageSize : 0;
 
   const canChange = permissions.includes("users.create");
   const reachable = new Set(
@@ -49,6 +51,12 @@ export function UsersPage() {
   );
 
   const columns: Column<User>[] = [
+    {
+      key: "serial",
+      header: tableT("serial"),
+      nowrap: true,
+      cell: (_, index) => format.number(offset + index + 1),
+    },
     {
       key: "name",
       header: t("name"),

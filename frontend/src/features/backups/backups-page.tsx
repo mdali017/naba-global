@@ -21,6 +21,7 @@ import { BackupStatus, RestoreState, useSizeText } from "./backup-status";
 export function BackupsPage() {
   const t = useTranslations("Backups");
   const navT = useTranslations("Nav");
+  const tableT = useTranslations("Table");
   const usersT = useTranslations("Users");
   const errorText = useApiErrorText();
   const format = useFormatters();
@@ -28,11 +29,18 @@ export function BackupsPage() {
   const mayChange = useSession().permissions.includes("settings.create");
   const [params, change] = useListParams();
   const backups = useBackups(params);
+  const offset = backups.data ? (backups.data.page - 1) * backups.data.pageSize : 0;
   const make = useMakeBackup();
   const { isReady = true, keepDays = 30, requests = [], rows = [] } = backups.data ?? {};
   const isBusy = rows.some(({ status }) => status === "RUNNING");
 
   const columns: Column<Backup>[] = [
+    {
+      key: "serial",
+      header: tableT("serial"),
+      nowrap: true,
+      cell: (_, index) => format.number(offset + index + 1),
+    },
     { key: "time", header: t("time"), nowrap: true, cell: (row) => format.dateTime(row.startedAt) },
     { key: "by", header: t("by"), cell: (row) => row.by ?? t("nightly") },
     { key: "status", header: usersT("status"), cell: (row) => <BackupStatus {...row} /> },

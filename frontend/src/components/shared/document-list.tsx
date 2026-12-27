@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { SelectField } from "@/components/ui/select-field";
 import { TextField } from "@/components/ui/text-field";
 import type { Page } from "@/lib/api-client";
+import { useFormatters } from "@/lib/use-formatters";
 import type { useListParams } from "@/lib/use-list-params";
 import { type Column, DataTable } from "./data-table";
 import type { DocumentStatus } from "./document-status-badge";
@@ -33,8 +34,11 @@ export function DocumentList<Row extends { id: string; number: string }>(
   const { label, searchHint, query, list, statuses, columns, hrefOf, filters } = props;
   const [params, change] = list;
   const t = useTranslations("List");
+  const tableT = useTranslations("Table");
   const usersT = useTranslations("Users");
   const statusT = useTranslations("DocumentStatus");
+  const format = useFormatters();
+  const offset = query.data ? (query.data.page - 1) * query.data.pageSize : 0;
   const names = ["search", "status", "from", "to", ...(props.filterNames ?? [])];
 
   return (
@@ -90,6 +94,12 @@ export function DocumentList<Row extends { id: string; number: string }>(
         <DataTable
           caption={label}
           columns={[
+            {
+              key: "serial",
+              header: tableT("serial"),
+              nowrap: true,
+              cell: (_, index) => format.number(offset + index + 1),
+            },
             ...columns,
             {
               key: "actions",

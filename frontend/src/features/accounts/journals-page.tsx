@@ -22,15 +22,23 @@ export function JournalsPage() {
   const documentT = useTranslations("Documents");
   const inventoryT = useTranslations("Inventory");
   const listT = useTranslations("List");
+  const tableT = useTranslations("Table");
   const navT = useTranslations("Nav");
   const format = useFormatters();
   const accountName = useAccountName();
   const sourceName = useSourceName();
   const [params, change] = useListParams();
   const journals = useJournals(params);
+  const offset = journals.data ? (journals.data.page - 1) * journals.data.pageSize : 0;
   const { data: chart = [] } = useChart();
 
   const columns: Column<Journal>[] = [
+    {
+      key: "serial",
+      header: tableT("serial"),
+      nowrap: true,
+      cell: (_, index) => format.number(offset + index + 1),
+    },
     {
       key: "number",
       header: documentT("number"),

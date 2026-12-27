@@ -45,11 +45,13 @@ export function AuditLogPage() {
   const documentT = useTranslations("DocumentTypes");
   const navT = useTranslations("Nav");
   const listT = useTranslations("List");
+  const tableT = useTranslations("Table");
   const usersT = useTranslations("Users");
   const format = useFormatters();
   const actionName = useActionName();
   const [params, change] = useListParams();
   const records = useAuditLog(params);
+  const offset = records.data ? (records.data.page - 1) * records.data.pageSize : 0;
   const actors = useAuditActors();
   const [open, setOpen] = useState<AuditRecord>();
 
@@ -61,6 +63,12 @@ export function AuditLogPage() {
   }
 
   const columns: Column<AuditRecord>[] = [
+    {
+      key: "serial",
+      header: tableT("serial"),
+      nowrap: true,
+      cell: (_, index) => format.number(offset + index + 1),
+    },
     { key: "time", header: t("time"), cell: (row) => format.dateTime(row.createdAt) },
     { key: "actor", header: t("person"), cell: (row) => row.actor?.name ?? t("system") },
     { key: "action", header: t("action"), cell: (row) => actionName(row.action) },

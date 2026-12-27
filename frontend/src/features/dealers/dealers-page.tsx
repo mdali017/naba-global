@@ -13,6 +13,7 @@ import { StatusSortFilters } from "@/components/shared/status-sort-filters";
 import { TwoLines } from "@/components/shared/two-lines";
 import { SelectField } from "@/components/ui/select-field";
 import { MasterFilter } from "@/features/masters/master-select";
+import { useFormatters } from "@/lib/use-formatters";
 import { useListParams } from "@/lib/use-list-params";
 import { type Dealer, dealersApi, useExecutives, usePlaces } from "./api";
 
@@ -22,11 +23,14 @@ export function DealersPage() {
   const t = useTranslations("Dealers");
   const navT = useTranslations("Nav");
   const listT = useTranslations("List");
+  const tableT = useTranslations("Table");
   const usersT = useTranslations("Users");
   const locale = useLocale();
+  const format = useFormatters();
   const balanceText = useBalanceText("dealers");
   const [params, change] = useListParams();
   const dealers = dealersApi.useList(params);
+  const offset = dealers.data ? (dealers.data.page - 1) * dealers.data.pageSize : 0;
   const exportPath = dealersApi.useExportPath(params);
   const { data: places = [] } = usePlaces();
   const { data: executives = [] } = useExecutives();
@@ -38,6 +42,12 @@ export function DealersPage() {
       ?.districts.find(({ code }) => code === dealer.district)?.[locale];
 
   const columns: Column<Dealer>[] = [
+    {
+      key: "serial",
+      header: tableT("serial"),
+      nowrap: true,
+      cell: (_, index) => format.number(offset + index + 1),
+    },
     {
       key: "name",
       header: t("name"),

@@ -23,13 +23,21 @@ export function ProductsPage() {
   const typeT = useTranslations("ItemTypes");
   const navT = useTranslations("Nav");
   const listT = useTranslations("List");
+  const tableT = useTranslations("Table");
   const usersT = useTranslations("Users");
   const format = useFormatters();
   const [params, change] = useListParams();
   const products = productsApi.useList(params);
   const exportPath = productsApi.useExportPath(params);
+  const offset = products.data ? (products.data.page - 1) * products.data.pageSize : 0;
 
   const columns: Column<Product>[] = [
+    {
+      key: "serial",
+      header: tableT("serial"),
+      nowrap: true,
+      cell: (_, index) => format.number(offset + index + 1),
+    },
     {
       key: "name",
       header: t("name"),

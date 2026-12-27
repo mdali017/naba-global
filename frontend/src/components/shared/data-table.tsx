@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 export type Column<Row> = {
   key: string;
   header: string;
-  cell: (row: Row) => ReactNode;
+  cell: (row: Row, index: number) => ReactNode;
   align?: "start" | "end";
   /** Keeps short values such as dates on one line. Columns aligned to the end always are. */
   nowrap?: boolean;
@@ -93,7 +93,7 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
             </tr>
           </thead>
           <tbody role="rowgroup" className="block divide-y divide-border as-columns:table-row-group">
-            {rows.map((row) => {
+            {rows.map((row, rowIndex) => {
               const strong = isStrong?.(row);
               return (
                 <tr
@@ -104,7 +104,9 @@ export function DataTable<Row>(props: DataTableProps<Row>) {
                     strong && "font-semibold",
                   )}
                 >
-                  {columns.map((column, index) => cell(column, index, column.cell(row), strong))}
+                  {columns.map((column, index) =>
+                    cell(column, index, column.cell(row, rowIndex), strong),
+                  )}
                 </tr>
               );
             })}

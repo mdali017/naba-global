@@ -52,7 +52,7 @@ describe("products", () => {
     const first = await create({ sku: "WP-5L" });
     const twice = await admin.post("/products", product({ sku: "wp-5l" }));
     expect(twice.status).toBe(409);
-    expect(twice.body.error.code).toBe("CODE_TAKEN");
+    expect(twice.body.error.code).toBe("SKU_TAKEN");
 
     const otherUnit = await master(other, "unit", "Bucket");
     const same = await other.post("/products", product({ sku: "WP-5L", unitId: otherUnit }));

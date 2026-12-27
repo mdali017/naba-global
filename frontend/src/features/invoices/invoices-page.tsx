@@ -26,15 +26,23 @@ export function InvoicesPage() {
   const salesT = useTranslations("Sales");
   const statusT = useTranslations("DocumentStatus");
   const listT = useTranslations("List");
+  const tableT = useTranslations("Table");
   const navT = useTranslations("Nav");
   const usersT = useTranslations("Users");
   const format = useFormatters();
   const { permissions } = useSession();
   const [params, change] = useListParams();
   const invoices = invoicesApi.useList(params);
+  const offset = invoices.data ? (invoices.data.page - 1) * invoices.data.pageSize : 0;
   const exportPath = invoicesApi.useExportPath(params);
 
   const columns: Column<Invoice>[] = [
+    {
+      key: "serial",
+      header: tableT("serial"),
+      nowrap: true,
+      cell: (_, index) => format.number(offset + index + 1),
+    },
     {
       key: "number",
       header: documentT("number"),

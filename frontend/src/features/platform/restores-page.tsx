@@ -20,13 +20,21 @@ export function RestoresPage() {
   const backupsT = useTranslations("Backups");
   const navT = useTranslations("Nav");
   const listT = useTranslations("List");
+  const tableT = useTranslations("Table");
   const usersT = useTranslations("Users");
   const format = useFormatters();
   const sizeText = useSizeText();
   const [params, change] = useListParams();
   const restores = useRestores(params);
+  const offset = restores.data ? (restores.data.page - 1) * restores.data.pageSize : 0;
 
   const columns: Column<Restore>[] = [
+    {
+      key: "serial",
+      header: tableT("serial"),
+      nowrap: true,
+      cell: (_, index) => format.number(offset + index + 1),
+    },
     {
       key: "company",
       header: t("company"),

@@ -30,6 +30,7 @@ export function CommissionsPage() {
   const salesT = useTranslations("Sales");
   const statusT = useTranslations("DocumentStatus");
   const listT = useTranslations("List");
+  const tableT = useTranslations("Table");
   const navT = useTranslations("Nav");
   const usersT = useTranslations("Users");
   const errorText = useApiErrorText();
@@ -37,11 +38,18 @@ export function CommissionsPage() {
   const { permissions } = useSession();
   const [params, change] = useListParams();
   const commissions = commissionsApi.useList(params);
+  const offset = commissions.data ? (commissions.data.page - 1) * commissions.data.pageSize : 0;
   const { data: settings } = useSalesSettings();
   const workOut = useWorkOut();
   const mayWorkOut = permissions.includes("pricingRules.create") && settings?.commissionEnabled;
 
   const columns: Column<Commission>[] = [
+    {
+      key: "serial",
+      header: tableT("serial"),
+      nowrap: true,
+      cell: (_, index) => format.number(offset + index + 1),
+    },
     {
       key: "number",
       header: documentT("number"),

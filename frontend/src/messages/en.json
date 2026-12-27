@@ -104,6 +104,7 @@
   },
   "Table": {
     "empty": "Nothing to show yet",
+    "serial": "SL",
     "total": "Total"
   },
   "Errors": {
@@ -153,6 +154,7 @@
     "FILE_NOT_ALLOWED": "This file cannot be used. Choose a PNG, JPEG or WebP picture, or a PDF where that is offered.",
     "PAYLOAD_TOO_LARGE": "This is too large to send.",
     "CODE_TAKEN": "This code is already in use.",
+    "SKU_TAKEN": "This SKU code is already in use.",
     "ITEM_HAS_STOCK": "Stock of this product has moved, so its unit and type are fixed.",
     "USER_LINKED": "This account already belongs to another employee.",
     "FILE_NOT_READABLE": "This file cannot be read. Use the Excel template and keep its headings.",

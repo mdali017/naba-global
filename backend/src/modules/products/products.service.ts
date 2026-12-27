@@ -20,7 +20,7 @@ export const visibleTypes = (auth: AuthContext) =>
     ? itemTypes
     : itemTypes.filter((type) => type === "FINISHED_GOOD" || type === "TRADING_GOOD");
 
-const skuTaken = () => new AppError(409, "CODE_TAKEN", "Another product has this SKU");
+const skuTaken = () => new AppError(409, "SKU_TAKEN", "Another product has this SKU");
 const notFound = () => new AppError(404, "NOT_FOUND", "Product not found");
 
 /** The cost is left out completely for users who may not see it. */

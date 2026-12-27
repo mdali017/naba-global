@@ -21,10 +21,12 @@ export function CompaniesPage() {
   const statusT = useTranslations("CompanyStatus");
   const navT = useTranslations("Nav");
   const listT = useTranslations("List");
+  const tableT = useTranslations("Table");
   const usersT = useTranslations("Users");
   const format = useFormatters();
   const [params, change] = useListParams();
   const companies = useCompanies(params);
+  const offset = companies.data ? (companies.data.page - 1) * companies.data.pageSize : 0;
   const { data: health } = useHealth();
 
   const usersOf = ({ users, userLimit, plan }: Company) => {
@@ -35,6 +37,12 @@ export function CompaniesPage() {
   };
 
   const columns: Column<Company>[] = [
+    {
+      key: "serial",
+      header: tableT("serial"),
+      nowrap: true,
+      cell: (_, index) => format.number(offset + index + 1),
+    },
     {
       key: "name",
       header: t("name"),

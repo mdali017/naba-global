@@ -22,14 +22,22 @@ export function EmployeesPage() {
   const dealersT = useTranslations("Dealers");
   const navT = useTranslations("Nav");
   const listT = useTranslations("List");
+  const tableT = useTranslations("Table");
   const usersT = useTranslations("Users");
   const commonT = useTranslations("Common");
   const format = useFormatters();
   const [params, change] = useListParams();
   const employees = employeesApi.useList(params);
+  const offset = employees.data ? (employees.data.page - 1) * employees.data.pageSize : 0;
   const exportPath = employeesApi.useExportPath(params);
 
   const columns: Column<Employee>[] = [
+    {
+      key: "serial",
+      header: tableT("serial"),
+      nowrap: true,
+      cell: (_, index) => format.number(offset + index + 1),
+    },
     {
       key: "name",
       header: usersT("name"),

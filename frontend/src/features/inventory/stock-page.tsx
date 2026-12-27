@@ -30,14 +30,22 @@ export function StockPage() {
   const typeT = useTranslations("ItemTypes");
   const navT = useTranslations("Nav");
   const listT = useTranslations("List");
+  const tableT = useTranslations("Table");
   const usersT = useTranslations("Users");
   const format = useFormatters();
   const seesCost = useSession().permissions.includes("cost.view");
   const [params, change] = useListParams();
   const stock = useStock(params);
+  const offset = stock.data ? (stock.data.page - 1) * stock.data.pageSize : 0;
   const sort = `${params.get("sort") ?? "name"}:${params.get("order") ?? "asc"}`;
 
   const columns: Column<StockRow>[] = [
+    {
+      key: "serial",
+      header: tableT("serial"),
+      nowrap: true,
+      cell: (_, index) => format.number(offset + index + 1),
+    },
     {
       key: "name",
       header: productsT("name"),

@@ -22,6 +22,7 @@ export type ErrorCode =
   | "NUMBER_TOO_LOW"
   | "FILE_NOT_ALLOWED"
   | "CODE_TAKEN"
+  | "SKU_TAKEN"
   | "ITEM_HAS_STOCK"
   | "USER_LINKED"
   | "READ_ONLY"

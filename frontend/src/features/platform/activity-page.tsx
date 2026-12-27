@@ -17,14 +17,22 @@ export function ActivityPage() {
   const t = useTranslations("AuditLog");
   const platformT = useTranslations("Platform");
   const navT = useTranslations("Nav");
+  const tableT = useTranslations("Table");
   const usersT = useTranslations("Users");
   const format = useFormatters();
   const actionName = useActionName();
   const [params, change] = useListParams();
   const activity = useActivity(params);
+  const offset = activity.data ? (activity.data.page - 1) * activity.data.pageSize : 0;
   const [open, setOpen] = useState<Activity>();
 
   const columns: Column<Activity>[] = [
+    {
+      key: "serial",
+      header: tableT("serial"),
+      nowrap: true,
+      cell: (_, index) => format.number(offset + index + 1),
+    },
     { key: "time", header: t("time"), cell: (row) => format.dateTime(row.createdAt) },
     { key: "actor", header: t("person"), cell: (row) => row.actor?.name ?? t("system") },
     { key: "action", header: t("action"), cell: (row) => actionName(row.action) },
