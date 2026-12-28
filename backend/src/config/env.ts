@@ -7,6 +7,8 @@ const list = (value: string) =>
     .map((item) => item.trim())
     .filter(Boolean);
 
+const trustProxy = (value: string) => (/^\d+$/.test(value.trim()) ? Number(value) : list(value));
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -24,7 +26,11 @@ const envSchema = z
       .transform((value) => value || undefined),
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
     WEB_ORIGINS: z.string().default("http://localhost:3000").transform(list),
-    TRUST_PROXY: z.string().default("loopback").transform(list),
+    TRUST_PROXY: z.string().default("loopback").transform(trustProxy),
+    ALLOW_UNVERIFIED_DB_SSL: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => value === "true"),
     /** Backups go here, one folder per company. Best on another disk, or one that is copied elsewhere. */
     BACKUP_DIR: z
       .string()
@@ -52,6 +58,7 @@ const envSchema = z
   .refine(
     (value) =>
       value.NODE_ENV !== "production" ||
+      value.ALLOW_UNVERIFIED_DB_SSL ||
       value.DATABASE_CA_CERT !== undefined ||
       isLocalDatabase(value.DATABASE_URL),
     {

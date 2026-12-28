@@ -10,6 +10,7 @@ export const prisma = new PrismaClient({
     {
       ...pool,
       max: env.DATABASE_POOL_MAX,
+      idleTimeoutMillis: 10_000,
       connectionTimeoutMillis: 10_000,
       // Prisma sends times in UTC without saying so. A server that is set to Dhaka time, like most
       // computers here, would otherwise store every one of them six hours off.
