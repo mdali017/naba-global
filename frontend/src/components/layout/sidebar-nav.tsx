@@ -3,16 +3,16 @@
 import clsx from "clsx";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useSession } from "@/lib/session-context";
 import {
-  dashboardLink,
   isActivePath,
   type NavLabel,
   platformLinks,
   visibleNavGroups,
+  visibleTopLinks,
 } from "./nav-items";
 
 const rowClass =
@@ -30,28 +30,38 @@ type SidebarNavProps = {
   onNavigate?: () => void;
 };
 
-export function SidebarNav({ collapsed = false, onExpand, onNavigate }: SidebarNavProps) {
+export function SidebarNav(props: SidebarNavProps) {
+  return (
+    <Suspense fallback={<nav className="flex-1 p-3" />}>
+      <SidebarNavContent {...props} />
+    </Suspense>
+  );
+}
+
+function SidebarNavContent({ collapsed = false, onExpand, onNavigate }: SidebarNavProps) {
   const t = useTranslations("Nav");
   const appT = useTranslations("App");
   const pathname = usePathname();
+  const typeParam = useSearchParams().get("type");
   const { permissions, platform } = useSession();
   /** What someone opened or closed by hand. Counts until they go to another page. */
+  const currentKey = typeParam ? `${pathname}?type=${typeParam}` : pathname;
   const [chosen, setChosen] = useState<{ on: string; group?: NavLabel }>();
 
-  const topLinks = platform ? platformLinks : [dashboardLink];
+  const topLinks = platform ? platformLinks : visibleTopLinks(permissions);
   const groups = visibleNavGroups(permissions).map((group) => ({
     ...group,
-    active: group.links.some((link) => isActivePath(pathname, link.href)),
+    active: group.links.some((link) => isActivePath(pathname, link.href, typeParam)),
   }));
   // One group at a time, so the menu stays short: the one with the current page, or the chosen one.
   const openGroup =
-    chosen?.on === pathname ? chosen.group : groups.find(({ active }) => active)?.label;
+    chosen?.on === currentKey ? chosen.group : groups.find(({ active }) => active)?.label;
 
   return (
     <nav aria-label={appT("mainMenu")} className="flex-1 overflow-y-auto overscroll-contain p-3">
       <ul className="space-y-1">
         {topLinks.map(({ label, href, icon: Icon }) => {
-          const current = isActivePath(pathname, href);
+          const current = isActivePath(pathname, href, typeParam);
           return (
             <li key={href}>
               <Link
@@ -84,7 +94,7 @@ export function SidebarNav({ collapsed = false, onExpand, onNavigate }: SidebarN
                 aria-expanded={open}
                 title={collapsed ? t(group.label) : undefined}
                 onClick={() => {
-                  setChosen({ on: pathname, group: open ? undefined : group.label });
+                  setChosen({ on: currentKey, group: open ? undefined : group.label });
                   if (collapsed) onExpand?.();
                 }}
                 className={clsx(
@@ -107,7 +117,7 @@ export function SidebarNav({ collapsed = false, onExpand, onNavigate }: SidebarN
               {open && (
                 <ul className="mt-1 mb-2 space-y-0.5">
                   {group.links.map((link) => {
-                    const current = isActivePath(pathname, link.href);
+                    const current = isActivePath(pathname, link.href, typeParam);
                     return (
                       <li key={link.href}>
                         <Link
@@ -123,7 +133,7 @@ export function SidebarNav({ collapsed = false, onExpand, onNavigate }: SidebarN
                           )}
                         >
                           {current && <ActiveMarker />}
-                          {t(link.label)}
+                          {t(link.title ?? link.label)}
                         </Link>
                       </li>
                     );

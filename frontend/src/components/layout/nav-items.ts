@@ -7,6 +7,7 @@ import {
   Layers,
   LayoutDashboard,
   type LucideIcon,
+  Package,
   Settings,
   ShoppingCart,
   Store,
@@ -17,8 +18,20 @@ import type en from "@/messages/en.json";
 export type NavLabel = keyof typeof en.Nav;
 export type Phase = "M1" | "M2" | "M3" | "M4";
 
-export type NavLink = { label: NavLabel; href: string; phase: Phase };
+export type NavLink = {
+  label: NavLabel;
+  href: string;
+  phase: Phase;
+  /** Sidebar text when it differs from the permission/module name. */
+  title?: NavLabel;
+};
 export type NavGroup = { label: NavLabel; icon: LucideIcon; links: NavLink[] };
+export type TopNavLink = {
+  label: NavLabel;
+  href: string;
+  icon: LucideIcon;
+  permission?: string;
+};
 
 /** The menu of the platform. It has no groups. */
 export const platformLinks = [
@@ -29,6 +42,28 @@ export const platformLinks = [
 ] as const;
 
 export const dashboardLink = { label: "dashboard", href: "/", icon: LayoutDashboard } as const;
+
+export const companyTopLinks: TopNavLink[] = [
+  dashboardLink,
+  {
+    label: "products",
+    href: "/products?type=FINISHED_GOOD",
+    icon: Package,
+    permission: "products.view",
+  },
+  {
+    label: "dealers",
+    href: "/dealers",
+    icon: Store,
+    permission: "dealers.view",
+  },
+];
+
+export function visibleTopLinks(permissions: string[]) {
+  return companyTopLinks.filter(
+    (link) => !link.permission || permissions.includes(link.permission),
+  );
+}
 
 /**
  * `phase` is the build phase from the SRD roadmap.
@@ -100,12 +135,32 @@ export const canOpen = (link: NavLink, permissions: string[]) =>
 
 export function visibleNavGroups(permissions: string[]) {
   return navGroups
-    .map((group) => ({ ...group, links: group.links.filter((link) => canOpen(link, permissions)) }))
+    .map((group) => ({
+      ...group,
+      links: group.links
+        .filter((link) => canOpen(link, permissions) && link.label !== "dealers")
+        .map((link) =>
+          group.label === "factory" && link.label === "products"
+            ? { ...link, title: "allItems" as const }
+            : link,
+        ),
+    }))
     .filter((group) => group.links.length > 0);
 }
 
-export function isActivePath(pathname: string, href: string) {
-  return href === "/" || href === "/platform" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+export function isActivePath(pathname: string, href: string, typeParam?: string | null) {
+  if (href === "/products?type=FINISHED_GOOD") {
+    return pathname === "/products" && typeParam === "FINISHED_GOOD";
+  }
+  if (href === "/products") {
+    return (
+      (pathname === "/products" && typeParam !== "FINISHED_GOOD") ||
+      pathname.startsWith("/products/")
+    );
+  }
+  return href === "/" || href === "/platform"
+    ? pathname === href
+    : pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export function findNavLink(pathname: string) {

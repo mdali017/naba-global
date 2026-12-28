@@ -33,6 +33,7 @@
     "supplierPayments": "Supplier payments",
     "factory": "Factory",
     "products": "Products",
+    "allItems": "All items",
     "inventory": "Inventory",
     "production": "Production",
     "finance": "Finance",
