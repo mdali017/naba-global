@@ -118,10 +118,11 @@ test.describe("finding the way", () => {
 
   test("shows in the dialog why something was not saved", async ({ page }) => {
     await page.goto("/products");
-    await main(page).getByRole("link", { name: "Add product" }).click();
-    const form = page.getByRole("dialog", { name: "Add product" });
-    await form.getByLabel("SKU").fill("smp-rc-5l");
+    await main(page).getByRole("link", { name: "New product" }).click();
+    const form = page.getByRole("dialog", { name: "New product" });
     await form.getByLabel("Name", { exact: true }).fill("Copy of the sample");
+    await form.getByText("More details", { exact: true }).click();
+    await form.getByLabel("SKU").fill("smp-rc-5l");
     await form.getByLabel("Unit", { exact: true }).selectOption({ label: "Bucket" });
     await form.getByRole("button", { name: "Save" }).click();
     await expect(form.getByRole("alert")).toContainText("already in use");

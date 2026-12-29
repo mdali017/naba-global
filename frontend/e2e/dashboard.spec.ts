@@ -148,7 +148,7 @@ test.describe("sales", () => {
   test("sees no cost, profit or cash", async ({ page }) => {
     await page.goto("/");
     await expect(card(page, "Net sales")).toBeVisible();
-    await expect(part(page, "Stock now")).toContainText("Finished goods");
+    await expect(part(page, "Stock now")).toContainText("Ready products");
     for (const hidden of ["Net profit", "Cash and bank now", "Income and expenses", "Raw materials"]) {
       await expect(page.getByText(hidden)).toHaveCount(0);
     }

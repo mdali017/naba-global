@@ -89,7 +89,7 @@
     "stockOf": {
       "RAW_MATERIAL": "Raw materials",
       "PACKAGING": "Empty buckets and packaging",
-      "FINISHED_GOOD": "Finished goods",
+      "FINISHED_GOOD": "Ready products",
       "TRADING_GOOD": "Trading goods"
     },
     "cashAndBank": "Cash and bank now",
@@ -216,7 +216,11 @@
     "code": "Code",
     "codeHint": "Leave empty for the next number.",
     "open": "Open",
-    "openRecord": "Open {name}"
+    "openRecord": "Open {name}",
+    "view": "View",
+    "viewRecord": "View {name}",
+    "editRecord": "Edit {name}",
+    "deleteRecord": "Delete {name}"
   },
   "Success": {
     "title": "Success!",
@@ -756,6 +760,7 @@
     "nextNumber": "Next number",
     "code": "Code",
     "sku": "SKU",
+    "skuHint": "Leave empty to generate from the name.",
     "type": "Type",
     "category": "Category",
     "brand": "Brand",
@@ -884,13 +889,13 @@
   "ItemTypes": {
     "RAW_MATERIAL": "Raw material",
     "PACKAGING": "Packaging",
-    "FINISHED_GOOD": "Finished good",
+    "FINISHED_GOOD": "Ready product",
     "TRADING_GOOD": "Trading good"
   },
   "PriceKinds": {
-    "COST": "Cost",
+    "COST": "Manufacturing / Product cost",
     "DEALER": "Dealer price",
-    "MRP": "MRP"
+    "MRP": "Product price (MRP)"
   },
   "CreditModes": {
     "LIMITED": "Up to a limit",
@@ -899,11 +904,12 @@
   },
   "Products": {
     "product": "Product",
-    "add": "Add product",
+    "add": "New product",
     "importTitle": "Import products",
     "searchHint": "Name or SKU",
     "details": "Details",
     "sku": "SKU",
+    "skuHint": "Leave empty to generate from the name.",
     "name": "Name",
     "type": "Type",
     "category": "Category",
@@ -917,10 +923,13 @@
     "minStock": "Minimum stock",
     "minStockHint": "Below this you get a warning.",
     "prices": "Prices",
-    "cost": "Cost",
+    "cost": "Manufacturing / Product cost",
     "costHint": "Only shown to users who may see costs.",
     "dealerPrice": "Dealer price",
-    "mrp": "MRP",
+    "mrp": "Product price (MRP)",
+    "moreDetails": "More details",
+    "moreDetailsHint": "SKU, type, unit, category, brand, size, shade, tax code, minimum stock, price lists, other units",
+    "listPrices": "Price lists",
     "listPrice": "Price on {list}",
     "listPriceHint": "Leave empty to use the dealer price.",
     "otherUnits": "Other units",
@@ -1140,7 +1149,7 @@
     "OPENING": "Opening stock",
     "RAW_MATERIAL": "Raw material",
     "PACKAGING": "Packaging",
-    "FINISHED_GOOD": "Finished good",
+    "FINISHED_GOOD": "Ready product",
     "TRADING_GOOD": "Trading good",
     "PARTLY_DELIVERED": "Partly delivered",
     "DELIVERED": "Delivered",

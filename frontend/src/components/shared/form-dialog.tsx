@@ -16,7 +16,7 @@ import {
 import { useBackHref } from "@/lib/back-context";
 
 type FormDialogState = { titleId: string; close: () => void };
-const FormDialogContext = createContext<FormDialogState | undefined>(undefined);
+export const FormDialogContext = createContext<FormDialogState | undefined>(undefined);
 
 /** The dialog a form is in, or nothing when it is on a page of its own. */
 export const useFormDialog = () => useContext(FormDialogContext);

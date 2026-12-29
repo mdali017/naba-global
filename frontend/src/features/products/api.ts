@@ -30,8 +30,8 @@ export type Product = {
 };
 
 export type ProductDetail = Product & {
-  units: { unitId: string; unit: Named; factor: string }[];
-  listPrices: { listId: string; list: Named; price: string }[];
+  units: { unitId: string; unit: Named; factor: AmountText }[];
+  listPrices: { listId: string; list: Named; price: AmountText }[];
 };
 
 export type ProductInput = {

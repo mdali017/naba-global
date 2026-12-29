@@ -9,8 +9,9 @@ const newSku = () => `T-${randomUUID().slice(0, 8)}`;
 
 async function fillProduct(page: Page, sku: string, name: string) {
   await page.goto("/products/new");
-  await page.getByLabel("SKU").fill(sku);
   await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByText("More details", { exact: true }).click();
+  await page.getByLabel("SKU").fill(sku);
   await page.getByLabel("Unit", { exact: true }).selectOption({ label: "Bucket" });
 }
 
@@ -20,7 +21,7 @@ test.describe("company admin", () => {
   test("adds a product with its own prices and units, and the price history follows", async ({ page }) => {
     const [sku, name] = [newSku(), unique("Wall coat")];
     await fillProduct(page, sku, name);
-    await page.getByLabel("Cost", { exact: true }).fill("850.50");
+    await page.getByLabel("Manufacturing / Product cost", { exact: true }).fill("850.50");
     await page.getByLabel("Dealer price", { exact: true }).fill("১,২০০.৫০");
     await page.getByLabel("Price on Wholesale").fill("1100");
     await page.getByRole("button", { name: "Add unit" }).click();
@@ -33,15 +34,23 @@ test.describe("company admin", () => {
     await page.getByLabel("Search").fill(sku);
     await expect(page.getByRole("row")).toHaveCount(2);
     await expect(rowOf(page, name)).toContainText("৳1,200.50");
-    await rowOf(page, name).getByRole("link", { name: `Open ${name}` }).click();
-    await expect(page.getByLabel("Price on Wholesale")).toHaveValue("1100.00");
-    await expect(page.getByLabel("Main units in one")).toHaveValue("0.25");
+    await rowOf(page, name).getByRole("button", { name: `Edit ${name}` }).click();
+    const editDialog = page.getByRole("dialog", { name });
+    await expect(editDialog.getByLabel("Price on Wholesale")).toHaveValue("1100.00");
+    await expect(editDialog.getByLabel("Main units in one")).toHaveValue("0.25");
 
-    await page.getByLabel("Dealer price", { exact: true }).fill("1300");
-    await page.getByRole("button", { name: "Save" }).click();
-    // Back on the list, which still has the search.
+    await editDialog.getByLabel("Dealer price", { exact: true }).fill("1300");
+    const saved = page.waitForResponse(
+      (res) => res.url().includes("/api/v1/products/") && res.request().method() === "PATCH",
+    );
+    await editDialog.getByRole("button", { name: "Save" }).click();
+    const productId = (await saved).url().split("/").at(-1);
+    await expect(editDialog).toBeHidden();
+    // Stays on the list with the search still applied and updated price visible.
     await expect(page).toHaveURL(`/products?search=${sku}`);
-    await rowOf(page, name).getByRole("link", { name: `Open ${name}` }).click();
+    await expect(rowOf(page, name)).toContainText("৳1,300.00");
+
+    await page.goto(`/products/${productId}`);
     const history = page.getByRole("table", { name: "Price history" });
     await expect(history).toContainText("৳1,300.00");
     await expect(history).toContainText("৳1,200.50");
@@ -56,6 +65,49 @@ test.describe("company admin", () => {
     await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Copy of the sample");
     await page.getByRole("alert").filter({ hasText: "already in use" }).scrollIntoViewIfNeeded();
     await proof(page, "products/03-sku-in-use");
+  });
+
+  test("adds a finished product with just name and prices using auto SKU and default unit", async ({ page }) => {
+    const name = unique("Naba Quick Coat");
+    await page.goto("/products/new");
+    await page.getByLabel("Name", { exact: true }).fill(name);
+    await page.getByLabel("Dealer price", { exact: true }).fill("950");
+    await page.getByRole("button", { name: "Save" }).click();
+
+    await expect(page).toHaveURL("/products");
+    await page.getByLabel("Search").fill(name);
+    const expectedSku = name.toUpperCase().replace(/[^A-Z0-9]+/g, "-");
+    await expect(rowOf(page, name)).toContainText(expectedSku);
+    await expect(rowOf(page, name)).toContainText("Ready product");
+    await expect(rowOf(page, name)).toContainText("৳950.00");
+
+    // On the top-level Products tab, Type/Category/Brand filters are hidden and Clear filters keeps Ready products.
+    await page.goto("/products?type=FINISHED_GOOD");
+    await expect(page.getByLabel("Type", { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("Category", { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("Brand", { exact: true })).toHaveCount(0);
+    await page.getByLabel("Search").fill(name);
+    await expect(rowOf(page, name)).toBeVisible();
+
+    // View opens in a modal without leaving the list page; Delete removes the unused product.
+    await rowOf(page, name).getByRole("button", { name: `View ${name}` }).click();
+    const viewDialog = page.getByRole("dialog", { name });
+    await expect(viewDialog).toContainText(expectedSku);
+    await expect(viewDialog).toContainText("৳950.00");
+    await expect(page).toHaveURL(/\/products\?.*type=FINISHED_GOOD/);
+    await viewDialog.getByRole("button", { name: "Close" }).first().click();
+    await expect(viewDialog).toBeHidden();
+
+    await rowOf(page, name).getByRole("button", { name: `Delete ${name}` }).click();
+    const deleteDialog = page.getByRole("dialog", { name: `Delete ${name}?` });
+    await deleteDialog.getByRole("button", { name: "Delete" }).click();
+    await expect(deleteDialog).toBeHidden();
+    await expect(rowOf(page, name)).toHaveCount(0);
+
+    await page.getByLabel("Search").fill("NoSuchProductXYZ");
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(page).toHaveURL(/type=FINISHED_GOOD/);
+    await expect(page.getByLabel("Type", { exact: true })).toHaveCount(0);
   });
 
   test("imports products from the template, and nothing twice", async ({ page }) => {
@@ -154,10 +206,14 @@ test.describe("company admin", () => {
     await theirs.goto("/products");
     await expect(rowOf(theirs, "SMP-RC-5L")).toBeVisible();
     await expect(rowOf(theirs, "Sample Resin")).toHaveCount(0);
-    await rowOf(theirs, "SMP-RC-5L").getByRole("link").click();
-    await expect(theirs.getByLabel("Dealer price", { exact: true })).toBeDisabled();
-    await expect(theirs.getByLabel("Cost", { exact: true })).toHaveCount(0);
-    await expect(theirs.getByRole("button", { name: "Save" })).toHaveCount(0);
+    await expect(rowOf(theirs, "SMP-RC-5L").getByRole("link")).toHaveCount(0);
+    await expect(rowOf(theirs, "SMP-RC-5L").getByRole("button", { name: /Edit / })).toHaveCount(0);
+    await expect(rowOf(theirs, "SMP-RC-5L").getByRole("button", { name: /Delete / })).toHaveCount(0);
+    await rowOf(theirs, "SMP-RC-5L").getByRole("button", { name: /View / }).click();
+    const viewDialog = theirs.getByRole("dialog");
+    await expect(viewDialog).toContainText("Dealer price");
+    await expect(viewDialog).not.toContainText("Manufacturing / Product cost");
+    await expect(viewDialog.getByRole("button", { name: "Edit" })).toHaveCount(0);
     await proof(theirs, "products/07-sales-sees-no-cost");
   });
 

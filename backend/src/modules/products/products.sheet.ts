@@ -42,9 +42,13 @@ export const productColumns = (language: "en" | "bn", withCost: boolean): SheetC
   { header: headers.minStock, format: "quantity", value: (row) => row.minStock },
 ];
 
+const typeAliases: Partial<Record<(typeof itemTypes)[number], string[]>> = {
+  FINISHED_GOOD: ["Finished good"],
+};
+
 const readType = (text: string) =>
   itemTypes.find((type) =>
-    [type, typeNames[type].en, typeNames[type].bn].some(
+    [type, typeNames[type].en, typeNames[type].bn, ...(typeAliases[type] ?? [])].some(
       (name) => name.toLowerCase() === text.toLowerCase(),
     ),
   );
@@ -56,7 +60,7 @@ export const productImport: ImportDefinition<ProductInput> = {
   columns: [
     { key: "sku", header: headers.sku, required: true, example: "WP-001-5L" },
     { key: "name", header: headers.name, required: true, example: "Waterproofing coat" },
-    { key: "type", header: headers.type, required: true, example: "Finished good" },
+    { key: "type", header: headers.type, required: true, example: "Ready product" },
     { key: "unit", header: headers.unit, required: true, example: "Bucket" },
     { key: "category", header: headers.category, example: "Waterproofing" },
     { key: "brand", header: headers.brand, example: "NABA" },
