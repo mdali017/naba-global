@@ -774,7 +774,7 @@
     "mrp": "MRP",
     "minStock": "Minimum stock",
     "taxCode": "Tax code",
-    "contactPerson": "Contact person",
+    "contactPerson": "Contact name",
     "mobile": "Mobile",
     "billingAddress": "Billing address",
     "deliveryAddress": "Delivery address",
@@ -951,13 +951,13 @@
   },
   "Dealers": {
     "dealer": "Dealer",
-    "add": "Add dealer",
+    "add": "New dealer",
     "importTitle": "Import dealers",
     "searchHint": "Name, code or mobile",
     "details": "Details",
     "code": "Code",
     "name": "Business name",
-    "contactPerson": "Contact person",
+    "contactPerson": "Contact name",
     "mobile": "Mobile",
     "email": "Email",
     "bin": "BIN",
@@ -979,7 +979,9 @@
     "creditLimitHint": "0 means no credit at all.",
     "creditDays": "Days to pay",
     "balance": "Balance",
-    "records": "Records of this dealer"
+    "records": "Records of this dealer",
+    "moreDetails": "More details",
+    "moreDetailsHint": "Code, email, BIN, TIN, addresses, sales & credit, opening balance"
   },
   "Suppliers": {
     "supplier": "Supplier",

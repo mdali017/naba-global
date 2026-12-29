@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { ActiveField } from "@/components/shared/active-field";
@@ -151,6 +152,21 @@ function DealerForm({ dealer, places }: { dealer?: DealerDetail; places: Divisio
   const { data: executives = [] } = useExecutives();
   const [division, setDivision] = useState(dealer?.division ?? "");
   const [creditMode, setCreditMode] = useState<CreditMode>(dealer?.creditMode ?? "LIMITED");
+  const hasMoreDetails = Boolean(
+    dealer &&
+      (dealer.email ||
+        dealer.bin ||
+        dealer.tin ||
+        dealer.billingAddress ||
+        dealer.deliveryAddress ||
+        dealer.salesExecutive ||
+        dealer.territory ||
+        dealer.priceList ||
+        dealer.creditMode !== "LIMITED" ||
+        Number(dealer.creditLimit) > 0 ||
+        dealer.creditDays > 0),
+  );
+  const [moreOpen, setMoreOpen] = useState(hasMoreDetails);
   const districts = places.find(({ code }) => code === division)?.districts ?? [];
   const current = dealer?.salesExecutive;
 
@@ -198,15 +214,7 @@ function DealerForm({ dealer, places }: { dealer?: DealerDetail; places: Divisio
       }
     >
       <Card title={t("details")}>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <TextField
-            label={commonT("code")}
-            hint={dealer ? undefined : commonT("codeHint")}
-            name="code"
-            defaultValue={dealer?.code}
-            maxLength={30}
-            autoComplete="off"
-          />
+        <div className="grid gap-4 md:grid-cols-2">
           <TextField
             label={t("name")}
             name="name"
@@ -215,105 +223,153 @@ function DealerForm({ dealer, places }: { dealer?: DealerDetail; places: Divisio
             maxLength={150}
             autoComplete="off"
             required
-            className="xl:col-span-2"
+            className="md:col-span-2"
           />
-          <TextField label={t("contactPerson")} name="contactPerson" defaultValue={dealer?.contactPerson ?? ""} maxLength={100} autoComplete="off" />
-          <TextField label={t("mobile")} name="mobile" type="tel" defaultValue={dealer?.mobile ?? ""} maxLength={40} autoComplete="off" />
-          <TextField label={t("email")} name="email" type="email" defaultValue={dealer?.email ?? ""} maxLength={254} autoComplete="off" />
-          <TextField label={t("bin")} name="bin" inputMode="numeric" defaultValue={dealer?.bin ?? ""} maxLength={30} />
-          <TextField label={t("tin")} name="tin" inputMode="numeric" defaultValue={dealer?.tin ?? ""} maxLength={30} />
+          <TextField
+            label={t("contactPerson")}
+            name="contactPerson"
+            defaultValue={dealer?.contactPerson ?? ""}
+            maxLength={100}
+            autoComplete="off"
+          />
+          <TextField
+            label={t("mobile")}
+            name="mobile"
+            type="tel"
+            defaultValue={dealer?.mobile ?? ""}
+            maxLength={40}
+            autoComplete="off"
+          />
         </div>
         {dealer && (
           <div className="mt-4">
             <ActiveField active={dealer.isActive} />
           </div>
         )}
-      </Card>
 
-      <Card title={t("place")}>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <SelectField
-            label={t("division")}
-            name="division"
-            value={division}
-            onChange={(event) => setDivision(event.target.value)}
-            options={[
-              { value: "", label: "–" },
-              ...places.map((place) => ({ value: place.code, label: place[locale] })),
-            ]}
-          />
-          <SelectField
-            // A new division starts without a district.
-            key={division}
-            label={t("district")}
-            name="district"
-            defaultValue={division === dealer?.division ? (dealer.district ?? "") : ""}
-            options={[
-              { value: "", label: "–" },
-              ...districts.map((place) => ({ value: place.code, label: place[locale] })),
-            ]}
-          />
-          <TextField label={t("area")} name="area" defaultValue={dealer?.area ?? ""} maxLength={100} />
-          <TextAreaField label={t("billingAddress")} name="billingAddress" defaultValue={dealer?.billingAddress ?? ""} maxLength={500} />
-          <TextAreaField label={t("deliveryAddress")} hint={t("deliveryHint")} name="deliveryAddress" defaultValue={dealer?.deliveryAddress ?? ""} maxLength={500} />
-        </div>
-      </Card>
-
-      <Card title={t("salesTerms")}>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <SelectField
-            label={t("salesExecutive")}
-            name="salesExecutiveId"
-            defaultValue={current?.id ?? ""}
-            options={[
-              { value: "", label: "–" },
-              ...(current ? [{ value: current.id, label: current.name }] : []),
-              ...executives
-                .filter(({ id }) => id !== current?.id)
-                .map(({ id, name }) => ({ value: id, label: name })),
-            ]}
-          />
-          <MasterSelect kind="territory" label={t("territory")} name="territoryId" current={dealer?.territory} />
-          <MasterSelect
-            kind="price_list"
-            label={t("priceList")}
-            name="priceListId"
-            current={dealer?.priceList}
-            emptyLabel={t("normalPrice")}
-          />
-          <SelectField
-            label={t("credit")}
-            value={creditMode}
-            onChange={(event) => setCreditMode(event.target.value as CreditMode)}
-            options={creditModes.map((mode) => ({ value: mode, label: creditT(mode) }))}
-          />
-          {creditMode === "LIMITED" && (
-            <AmountField
-              label={t("creditLimit")}
-              hint={t("creditLimitHint")}
-              name="creditLimit"
-              defaultValue={dealer?.creditLimit}
+        <div className="mt-5 border-t border-border pt-4">
+          <h2 className="mb-3 font-semibold">{t("place")}</h2>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <SelectField
+              label={t("division")}
+              name="division"
+              value={division}
+              onChange={(event) => setDivision(event.target.value)}
+              options={[
+                { value: "", label: "–" },
+                ...places.map((place) => ({ value: place.code, label: place[locale] })),
+              ]}
             />
-          )}
-          {creditMode !== "CASH_ONLY" && (
-            <AmountField
-              label={t("creditDays")}
-              name="creditDays"
-              decimals={0}
-              pattern="[0-9০-৯]{1,4}"
-              defaultValue={dealer?.creditDays}
+            <SelectField
+              // A new division starts without a district.
+              key={division}
+              label={t("district")}
+              name="district"
+              defaultValue={division === dealer?.division ? (dealer.district ?? "") : ""}
+              options={[
+                { value: "", label: "–" },
+                ...districts.map((place) => ({ value: place.code, label: place[locale] })),
+              ]}
             />
-          )}
-        </div>
-      </Card>
-
-      {!dealer && mayPost && (
-        <Card title={openingT("title")}>
-          <div className="grid gap-4 md:grid-cols-3">
-            <OpeningFields party="dealers" />
+            <TextField label={t("area")} name="area" defaultValue={dealer?.area ?? ""} maxLength={100} />
           </div>
-        </Card>
-      )}
+        </div>
+      </Card>
+
+      <details
+        open={moreOpen}
+        onToggle={(event) => setMoreOpen(event.currentTarget.open)}
+        className="group min-w-0 rounded-xl border border-border bg-surface"
+      >
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 select-none hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary sm:px-5 [&::-webkit-details-marker]:hidden">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <span className="font-semibold">{t("moreDetails")}</span>
+            <span className="text-sm text-muted">{t("moreDetailsHint")}</span>
+          </div>
+          <ChevronDown
+            aria-hidden
+            className="size-5 shrink-0 text-muted transition-transform group-open:rotate-180"
+          />
+        </summary>
+        <div className="space-y-6 border-t border-border p-4 sm:p-5">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <TextField
+              label={commonT("code")}
+              hint={dealer ? undefined : commonT("codeHint")}
+              name="code"
+              defaultValue={dealer?.code}
+              maxLength={30}
+              autoComplete="off"
+            />
+            <TextField label={t("email")} name="email" type="email" defaultValue={dealer?.email ?? ""} maxLength={254} autoComplete="off" />
+            <TextField label={t("bin")} name="bin" inputMode="numeric" defaultValue={dealer?.bin ?? ""} maxLength={30} />
+            <TextField label={t("tin")} name="tin" inputMode="numeric" defaultValue={dealer?.tin ?? ""} maxLength={30} />
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <TextAreaField label={t("billingAddress")} name="billingAddress" defaultValue={dealer?.billingAddress ?? ""} maxLength={500} />
+            <TextAreaField label={t("deliveryAddress")} hint={t("deliveryHint")} name="deliveryAddress" defaultValue={dealer?.deliveryAddress ?? ""} maxLength={500} />
+          </div>
+
+          <div className="border-t border-border pt-4">
+            <h3 className="mb-3 text-sm font-semibold">{t("salesTerms")}</h3>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <SelectField
+                label={t("salesExecutive")}
+                name="salesExecutiveId"
+                defaultValue={current?.id ?? ""}
+                options={[
+                  { value: "", label: "–" },
+                  ...(current ? [{ value: current.id, label: current.name }] : []),
+                  ...executives
+                    .filter(({ id }) => id !== current?.id)
+                    .map(({ id, name }) => ({ value: id, label: name })),
+                ]}
+              />
+              <MasterSelect kind="territory" label={t("territory")} name="territoryId" current={dealer?.territory} />
+              <MasterSelect
+                kind="price_list"
+                label={t("priceList")}
+                name="priceListId"
+                current={dealer?.priceList}
+                emptyLabel={t("normalPrice")}
+              />
+              <SelectField
+                label={t("credit")}
+                value={creditMode}
+                onChange={(event) => setCreditMode(event.target.value as CreditMode)}
+                options={creditModes.map((mode) => ({ value: mode, label: creditT(mode) }))}
+              />
+              {creditMode === "LIMITED" && (
+                <AmountField
+                  label={t("creditLimit")}
+                  hint={t("creditLimitHint")}
+                  name="creditLimit"
+                  defaultValue={dealer?.creditLimit}
+                />
+              )}
+              {creditMode !== "CASH_ONLY" && (
+                <AmountField
+                  label={t("creditDays")}
+                  name="creditDays"
+                  decimals={0}
+                  pattern="[0-9০-৯]{1,4}"
+                  defaultValue={dealer?.creditDays}
+                />
+              )}
+            </div>
+          </div>
+
+          {!dealer && mayPost && (
+            <div className="border-t border-border pt-4">
+              <h3 className="mb-3 text-sm font-semibold">{openingT("title")}</h3>
+              <div className="grid gap-4 md:grid-cols-3">
+                <OpeningFields party="dealers" />
+              </div>
+            </div>
+          )}
+        </div>
+      </details>
     </RecordForm>
   );
 }

@@ -774,7 +774,7 @@
     "mrp": "এমআরপি",
     "minStock": "সর্বনিম্ন মজুদ",
     "taxCode": "কর কোড",
-    "contactPerson": "যোগাযোগের ব্যক্তি",
+    "contactPerson": "যোগাযোগকারীর নাম",
     "mobile": "মোবাইল",
     "billingAddress": "বিলের ঠিকানা",
     "deliveryAddress": "ডেলিভারির ঠিকানা",
@@ -951,13 +951,13 @@
   },
   "Dealers": {
     "dealer": "ডিলার",
-    "add": "ডিলার যোগ করুন",
+    "add": "নতুন ডিলার",
     "importTitle": "Excel থেকে ডিলার তুলুন",
     "searchHint": "নাম, কোড বা মোবাইল",
     "details": "বিস্তারিত",
     "code": "কোড",
     "name": "প্রতিষ্ঠানের নাম",
-    "contactPerson": "যোগাযোগের ব্যক্তি",
+    "contactPerson": "যোগাযোগকারীর নাম",
     "mobile": "মোবাইল",
     "email": "ইমেইল",
     "bin": "বিআইএন",
@@ -979,7 +979,9 @@
     "creditLimitHint": "০ দিলে কোনো ক্রেডিট নেই।",
     "creditDays": "কত দিনে পরিশোধ",
     "balance": "বকেয়া",
-    "records": "এই ডিলারের কাগজপত্র"
+    "records": "এই ডিলারের কাগজপত্র",
+    "moreDetails": "আরও তথ্য",
+    "moreDetailsHint": "কোড, ইমেইল, বিআইএন, টিআইএন, ঠিকানা, বিক্রয় ও ক্রেডিট, শুরুর হিসাব"
   },
   "Suppliers": {
     "supplier": "সরবরাহকারী",

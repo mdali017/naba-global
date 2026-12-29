@@ -164,6 +164,7 @@ test.describe("company admin", () => {
     await page.getByLabel("Business name").fill(name);
     await page.getByLabel("Division").selectOption({ label: "Dhaka" });
     await page.getByLabel("District").selectOption({ label: "Gazipur" });
+    await page.getByText("More details", { exact: true }).click();
     await page.getByLabel("Credit limit").fill("100000");
     await page.getByLabel("Amount").fill("10000");
     await proof(page, "dealers/02-new");
@@ -200,7 +201,7 @@ test.describe("company admin", () => {
     await theirs.goto("/dealers");
     await expect(rowOf(theirs, "Sample Traders")).toBeVisible();
     await expect(rowOf(theirs, "Example Hardware")).toHaveCount(0);
-    await expect(theirs.getByRole("link", { name: "Add dealer" })).toHaveCount(0);
+    await expect(theirs.getByRole("link", { name: "New dealer" })).toHaveCount(0);
     await proof(theirs, "dealers/05-sales-sees-own");
 
     await theirs.goto("/products");

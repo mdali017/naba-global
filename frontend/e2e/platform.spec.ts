@@ -61,7 +61,7 @@ test.describe("platform super admin", () => {
     await page.getByRole("button", { name: "Look at this company" }).click();
     await expect(page.getByText("You are looking at this company with its permission.")).toBeVisible();
     await page.goto("/dealers");
-    await expect(page.getByRole("link", { name: "Add dealer" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "New dealer" })).toHaveCount(0);
     await proof(page, "platform/07-support-only-looks");
     await page.getByRole("button", { name: "Leave" }).click();
     await expect(page).toHaveURL("/platform");

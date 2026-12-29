@@ -12,12 +12,11 @@ import { PageHeader } from "@/components/shared/page-header";
 import { StatusSortFilters } from "@/components/shared/status-sort-filters";
 import { TwoLines } from "@/components/shared/two-lines";
 import { SelectField } from "@/components/ui/select-field";
-import { MasterFilter } from "@/features/masters/master-select";
 import { useFormatters } from "@/lib/use-formatters";
 import { useListParams } from "@/lib/use-list-params";
-import { type Dealer, dealersApi, useExecutives, usePlaces } from "./api";
+import { type Dealer, dealersApi, usePlaces } from "./api";
 
-const filters = ["search", "status", "division", "district", "territoryId", "salesExecutiveId"];
+const filters = ["search", "status", "division", "district"];
 
 export function DealersPage() {
   const t = useTranslations("Dealers");
@@ -33,7 +32,6 @@ export function DealersPage() {
   const offset = dealers.data ? (dealers.data.page - 1) * dealers.data.pageSize : 0;
   const exportPath = dealersApi.useExportPath(params);
   const { data: places = [] } = usePlaces();
-  const { data: executives = [] } = useExecutives();
   const division = places.find(({ code }) => code === params.get("division"));
 
   const districtName = (dealer: Dealer) =>
@@ -61,11 +59,6 @@ export function DealersPage() {
       cell: (row) => (
         <TwoLines first={districtName(row) ?? "–"} second={row.territory?.name} />
       ),
-    },
-    {
-      key: "executive",
-      header: t("salesExecutive"),
-      cell: (row) => row.salesExecutive?.name ?? "–",
     },
     {
       key: "balance",
@@ -134,22 +127,6 @@ export function DealersPage() {
                   value: place.code,
                   label: place[locale],
                 })),
-              ]}
-            />
-            <MasterFilter
-              kind="territory"
-              label={t("territory")}
-              allLabel={listT("all")}
-              value={params.get("territoryId") ?? ""}
-              onChange={(event) => change({ territoryId: event.target.value })}
-            />
-            <SelectField
-              label={t("salesExecutive")}
-              value={params.get("salesExecutiveId") ?? ""}
-              onChange={(event) => change({ salesExecutiveId: event.target.value })}
-              options={[
-                { value: "", label: listT("all") },
-                ...executives.map(({ id, name }) => ({ value: id, label: name })),
               ]}
             />
             <StatusSortFilters
