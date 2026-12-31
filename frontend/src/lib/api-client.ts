@@ -57,9 +57,12 @@ export async function downloadFile(path: string, name: string) {
   URL.revokeObjectURL(address);
 }
 
+/** Fetches a PDF as a Blob so callers can preview it before downloading. */
+export const fetchPdfBlob = async (path: string) => (await send(path, {})).blob();
+
 /** Shows a PDF in a tab of its own, or saves it when the browser does not allow that. */
 export async function openPdf(path: string, name: string) {
-  const address = URL.createObjectURL(await (await send(path, {})).blob());
+  const address = URL.createObjectURL(await fetchPdfBlob(path));
   if (!window.open(address, "_blank")) saveAs(address, name);
   // The tab needs a moment to load it.
   setTimeout(() => URL.revokeObjectURL(address), 60_000);

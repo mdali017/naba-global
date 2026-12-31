@@ -7,12 +7,12 @@ type Item = Awaited<ReturnType<typeof newItem>>;
 
 async function fillProduction(page: Page, output: Item, quantity: string, used: [Item, string][]) {
   await page.goto("/production/new");
-  await page.getByLabel("Product", { exact: true }).selectOption({ label: output.label });
+  await page.getByLabel("Product", { exact: true }).selectOption({ value: output.id });
   await page.getByLabel("Good quantity").fill(quantity);
   for (const [index, [item, amount]] of used.entries()) {
     if (index > 0) await page.getByRole("button", { name: "Add another item" }).click();
     const line = page.getByRole("group", { name: `Item ${index + 1}` });
-    await line.getByLabel("Item", { exact: true }).selectOption({ label: item.label });
+    await line.getByLabel("Item", { exact: true }).selectOption({ value: item.id });
     await line.getByLabel("Used").fill(amount);
   }
 }
@@ -82,7 +82,7 @@ test.describe("company admin", () => {
     await store.goto("/inventory/adjustments/new");
     await expect(store.getByLabel("Kind").getByRole("option")).toHaveCount(2);
     await store.getByLabel("Reason").fill(reason);
-    await store.getByLabel("Item", { exact: true }).selectOption({ label: item.label });
+    await store.getByLabel("Item", { exact: true }).selectOption({ value: item.id });
     await store.getByLabel("Counted (Piece)").fill("17");
     await proof(store, "inventory/03-count");
     await store.getByRole("button", { name: "Save" }).click();

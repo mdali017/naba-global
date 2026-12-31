@@ -91,6 +91,11 @@ export function OrdersPage() {
         statuses={statuses}
         columns={columns}
         hrefOf={(row) => `/purchase-orders/${row.id}`}
+        editHrefOf={(row) =>
+          row.status === "DRAFT" && permissions.includes("purchaseOrders.create")
+            ? `/purchase-orders/${row.id}/edit`
+            : null
+        }
         filterNames={["supplierId"]}
         filters={
           <SupplierFilter

@@ -174,7 +174,9 @@ test.describe("company admin", () => {
     await expect(rowOf(page, name)).toContainText("Dealer owes us");
     await proof(page, "dealers/01-list");
 
-    await rowOf(page, name).getByRole("link").click();
+    await rowOf(page, name).getByRole("button", { name: `View ${name}` }).click();
+    const viewDialog = page.getByRole("dialog", { name });
+    await viewDialog.getByRole("link", { name: "Open" }).click();
     await page.getByRole("button", { name: "Correct opening balance" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Kind").selectOption({ label: "Dealer paid in advance" });
@@ -245,10 +247,12 @@ test.describe("company admin", () => {
     await expect(rowOf(page, name)).toContainText("15 Jan 2025");
     await proof(page, "employees/01-list");
 
-    await rowOf(page, name).getByRole("link").click();
-    await page.getByLabel("Active").uncheck();
+    await rowOf(page, name).getByRole("button", { name: `Edit ${name}` }).click();
+    const editDialog = page.getByRole("dialog", { name });
+    await editDialog.getByLabel("Active").uncheck();
     await proof(page, "employees/03-leaves");
-    await page.getByRole("button", { name: "Save" }).click();
+    await editDialog.getByRole("button", { name: "Save" }).click();
+    await expect(editDialog).toBeHidden();
     await expect(rowOf(page, name)).toContainText("Inactive");
     await theirs.reload();
     await expect(theirs).toHaveURL(/\/login/);

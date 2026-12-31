@@ -137,7 +137,7 @@ function DealerRecords({ id }: { id: string }) {
   );
 }
 
-function DealerForm({ dealer, places }: { dealer?: DealerDetail; places: Division[] }) {
+export function DealerForm({ dealer, places }: { dealer?: DealerDetail; places: Division[] }) {
   const t = useTranslations("Dealers");
   const commonT = useTranslations("Common");
   const openingT = useTranslations("Opening");

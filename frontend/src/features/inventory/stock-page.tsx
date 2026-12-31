@@ -8,7 +8,7 @@ import { ExportButton } from "@/components/shared/export-button";
 import { FilterBar } from "@/components/shared/filter-bar";
 import { ImportDialog } from "@/components/shared/import-dialog";
 import { ListPanel } from "@/components/shared/list-panel";
-import { OpenLink } from "@/components/shared/open-link";
+import { RowActions } from "@/components/shared/row-actions";
 import { PageHeader } from "@/components/shared/page-header";
 import { TwoLines } from "@/components/shared/two-lines";
 import { Badge } from "@/components/ui/badge";
@@ -96,7 +96,7 @@ export function StockPage() {
     key: "actions",
     header: usersT("actions"),
     align: "end",
-    cell: (row) => <OpenLink href={`/inventory/${row.id}`} name={row.name} />,
+    cell: (row) => <RowActions name={row.name} viewHref={`/inventory/${row.id}`} />,
   });
 
   return (

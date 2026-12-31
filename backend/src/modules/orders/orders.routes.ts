@@ -6,6 +6,8 @@ import { validateQuery } from "../../middlewares/validate-query.js";
 import { addAttachmentRoutes } from "../../services/attachment.service.js";
 import { addAction, addDocumentRoutes, addReasonAction } from "../../services/document-routes.js";
 import { exportList } from "../../services/export.service.js";
+import { addPrintRoute } from "../../services/print/print-route.js";
+import { printOrder } from "./order.print.js";
 import {
   approveSchema,
   type ListOrdersQuery,
@@ -68,4 +70,5 @@ addReasonAction(router, "cancel", approve, (auth, id, reason, meta) =>
 addReasonAction(router, "close", approve, (auth, id, reason, meta) =>
   service.moveOrder(auth, id, "close", reason, meta),
 );
+addPrintRoute(router, "order", "orders.view", printOrder);
 addAttachmentRoutes(router, "order", { view: "orders.view", change: "orders.create" });

@@ -1,34 +1,57 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Banknote, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import type { Column } from "@/components/shared/data-table";
 import { ActionBar } from "@/components/shared/document-actions";
 import { DocumentList } from "@/components/shared/document-list";
-import { DocumentStatusBadge } from "@/components/shared/document-status-badge";
 import { ExportButton } from "@/components/shared/export-button";
 import { PageHeader } from "@/components/shared/page-header";
+import { RowActions } from "@/components/shared/row-actions";
 import { TwoLines } from "@/components/shared/two-lines";
-import { ButtonLink } from "@/components/ui/button";
-import { SelectField } from "@/components/ui/select-field";
+import { Button } from "@/components/ui/button";
 import { DealerFilter } from "@/features/dealers/dealer-select";
 import { useSession } from "@/lib/session-context";
 import { useFormatters } from "@/lib/use-formatters";
 import { useListParams } from "@/lib/use-list-params";
-import { type Order, ordersApi, orderStatuses } from "./api";
+import { type Order, ordersApi, orderSimpleStatuses } from "./api";
+import { CreateOrderModal } from "./order-form";
+import {
+  CancelOrderModal,
+  EditOrderModal,
+  OrderPaymentModal,
+  ViewOrderModal,
+} from "./order-modals";
+import { OrderStatusBadge } from "./order-status-badge";
+
+type ActiveModal =
+  | { kind: "view"; id: string }
+  | { kind: "edit"; id: string }
+  | { kind: "payment"; id: string }
+  | { kind: "delete"; order: Order };
+
+const cancellableStatuses = new Set(["DRAFT", "PENDING", "APPROVED"]);
+const iconButtonClass =
+  "inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-text transition-colors hover:bg-surface-hover disabled:opacity-60 lg:size-9";
 
 export function OrdersPage() {
   const t = useTranslations("Orders");
   const documentT = useTranslations("Documents");
   const salesT = useTranslations("Sales");
   const navT = useTranslations("Nav");
-  const listT = useTranslations("List");
   const usersT = useTranslations("Users");
+  const simpleStatusT = useTranslations("Orders.simpleStatus");
   const format = useFormatters();
   const { permissions } = useSession();
   const list = useListParams();
   const [params, change] = list;
   const exportPath = ordersApi.useExportPath(params);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [active, setActive] = useState<ActiveModal | null>(null);
+  const mayCreate = permissions.includes("orders.create");
+  const mayApprove = permissions.includes("orders.approve");
+  const mayCollect = permissions.includes("payments.create");
 
   const columns: Column<Order>[] = [
     {
@@ -46,7 +69,7 @@ export function OrdersPage() {
     {
       key: "status",
       header: usersT("status"),
-      cell: (row) => <DocumentStatusBadge status={row.status} />,
+      cell: (row) => <OrderStatusBadge status={row.displayStatus} />,
     },
     {
       key: "total",
@@ -66,10 +89,10 @@ export function OrdersPage() {
               <ExportButton path={exportPath} name="orders" />
             )}
             {permissions.includes("orders.create") && (
-              <ButtonLink href="/orders/new">
+              <Button onClick={() => setCreateOpen(true)}>
                 <Plus aria-hidden className="size-4" />
                 {t("add")}
-              </ButtonLink>
+              </Button>
             )}
           </ActionBar>
         }
@@ -79,28 +102,67 @@ export function OrdersPage() {
         searchHint={salesT("searchHint")}
         query={ordersApi.useList(params)}
         list={list}
-        statuses={orderStatuses}
+        statuses={orderSimpleStatuses}
+        statusLabel={(status) => simpleStatusT(status)}
         columns={columns}
         hrefOf={(row) => `/orders/${row.id}`}
+        actionsOf={(row) => (
+          <RowActions
+            name={row.number}
+            onView={() => setActive({ kind: "view", id: row.id })}
+            onEdit={
+              row.status === "DRAFT" && row.displayStatus !== "CANCELLED" && mayCreate
+                ? () => setActive({ kind: "edit", id: row.id })
+                : undefined
+            }
+            extra={
+              mayCollect && row.displayStatus === "PROCESSING" ? (
+                <button
+                  type="button"
+                  className={iconButtonClass}
+                  aria-label={t("recordPaymentFor", { number: row.number })}
+                  title={t("recordPayment")}
+                  onClick={() => setActive({ kind: "payment", id: row.id })}
+                >
+                  <Banknote aria-hidden className="size-4" />
+                </button>
+              ) : undefined
+            }
+            onDelete={
+              mayApprove &&
+              cancellableStatuses.has(row.status) &&
+              row.displayStatus !== "CANCELLED"
+                ? () => setActive({ kind: "delete", order: row })
+                : undefined
+            }
+          />
+        )}
         filterNames={["dealerId", "open"]}
         filters={
-          <>
-            <SelectField
-              label={navT("deliveries")}
-              value={params.get("open") ?? ""}
-              onChange={(event) => change({ open: event.target.value })}
-              options={[
-                { value: "", label: listT("all") },
-                { value: "true", label: t("toDeliver") },
-              ]}
-            />
-            <DealerFilter
-              value={params.get("dealerId") ?? ""}
-              onChange={(dealerId) => change({ dealerId })}
-            />
-          </>
+          <DealerFilter
+            value={params.get("dealerId") ?? ""}
+            onChange={(dealerId) => change({ dealerId })}
+          />
         }
       />
+      {createOpen && <CreateOrderModal onClose={() => setCreateOpen(false)} />}
+      {active?.kind === "view" && (
+        <ViewOrderModal
+          id={active.id}
+          onClose={() => setActive(null)}
+          onEdit={mayCreate ? (order) => setActive({ kind: "edit", id: order.id }) : undefined}
+          onPayment={mayCollect ? (order) => setActive({ kind: "payment", id: order.id }) : undefined}
+        />
+      )}
+      {active?.kind === "edit" && (
+        <EditOrderModal id={active.id} onClose={() => setActive(null)} />
+      )}
+      {active?.kind === "payment" && (
+        <OrderPaymentModal id={active.id} onClose={() => setActive(null)} />
+      )}
+      {active?.kind === "delete" && (
+        <CancelOrderModal order={active.order} onClose={() => setActive(null)} />
+      )}
     </>
   );
 }

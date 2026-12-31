@@ -38,6 +38,7 @@ function OpenFormDialog({ children }: { children: ReactNode }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const changed = useRef(false);
   const closing = useRef(false);
+  const mounted = useRef(false);
 
   const state = useMemo(
     () => ({
@@ -54,8 +55,12 @@ function OpenFormDialog({ children }: { children: ReactNode }) {
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    dialog?.showModal();
-    return () => dialog?.close();
+    mounted.current = true;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => {
+      mounted.current = false;
+      if (dialog?.open) dialog.close();
+    };
   }, []);
 
   /** Esc closes an untouched form only, so nothing typed is lost by accident. */
@@ -76,8 +81,8 @@ function OpenFormDialog({ children }: { children: ReactNode }) {
         }}
         onKeyDown={onKeyDown}
         // Closed by the browser itself, such as with the back gesture of a phone.
-        onClose={() => dialogRef.current?.open === false && state.close()}
-        className="modal m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-background px-4 pb-4 text-text sm:m-auto sm:h-auto sm:max-h-[calc(100dvh-3rem)] sm:min-h-64 sm:w-[calc(100vw-3rem)] sm:max-w-5xl sm:rounded-xl sm:border sm:border-border sm:px-6 sm:pb-6"
+        onClose={() => mounted.current && dialogRef.current?.open === false && state.close()}
+        className="modal m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-background px-4 pb-4 text-text sm:m-auto sm:h-auto sm:max-h-[calc(100dvh-3rem)] sm:min-h-64 sm:w-[calc(100vw-3rem)] sm:max-w-6xl sm:rounded-xl sm:border sm:border-border sm:px-6 sm:pb-6"
       >
         {children}
       </dialog>

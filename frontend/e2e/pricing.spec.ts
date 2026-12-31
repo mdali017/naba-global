@@ -67,13 +67,12 @@ test("discount, VAT and commission come together on one order", async ({ page, b
 
   // 10 at 100 is 1,000. Less 10% is 900, and 15% VAT on that makes 1,035.
   await owner.goto(`/orders/new?dealer=${dealer.id}`);
-  await owner.getByLabel("Item", { exact: true }).selectOption({ label: item.label });
+  await owner.getByLabel("Product", { exact: true }).selectOption({ value: item.id });
   await owner.getByLabel("Quantity").fill("10");
   await expect(owner.getByText("Winter offer")).toBeVisible();
   await expect(owner.getByText("− ৳100.00")).toBeVisible();
   await expect(owner.getByText("৳135.00").first()).toBeVisible();
   await expect(owner.getByText("৳1,035.00").first()).toBeVisible();
-  await owner.getByRole("heading", { name: "Credit check" }).scrollIntoViewIfNeeded();
   await proof(owner, "pricing/04-order-with-vat");
 
   const invoice = await sold(owner, dealer.id, { item, quantity: "10" });
@@ -123,7 +122,7 @@ test("a discount above the limit, an item without a VAT rate and a used rate are
     });
   expect((await change(settings)).ok()).toBe(true);
   await owner.goto(`/orders/new?dealer=${dealer.id}`);
-  await owner.getByLabel("Item", { exact: true }).selectOption({ label: item.label });
+  await owner.getByLabel("Product", { exact: true }).selectOption({ value: item.id });
   await owner.getByLabel("Quantity").fill("10");
   await expect(owner.getByText(`No VAT rate fits ${item.label}.`)).toBeVisible();
   await owner.getByText(`No VAT rate fits ${item.label}.`).scrollIntoViewIfNeeded();
@@ -131,10 +130,10 @@ test("a discount above the limit, an item without a VAT rate and a used rate are
 
   expect((await change({ ...settings, vatEnabled: false })).ok()).toBe(true);
   await owner.reload();
-  await owner.getByLabel("Item", { exact: true }).selectOption({ label: item.label });
+  await owner.getByLabel("Product", { exact: true }).selectOption({ value: item.id });
   await owner.getByLabel("Quantity").fill("10");
-  await owner.getByLabel("Discount", { exact: true }).fill("60");
-  await owner.getByRole("button", { name: "Save" }).click();
+  await owner.getByRole("group", { name: "Item 1" }).getByLabel("Discount", { exact: true }).fill("60");
+  await owner.getByRole("button", { name: "Create order" }).click();
   await act(owner, "Send for approval");
   await expect(owner.getByText("The discount given by hand is above the limit.")).toBeVisible();
   await proof(owner, "pricing/09-large-discount");

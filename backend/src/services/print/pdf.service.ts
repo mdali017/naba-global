@@ -51,6 +51,52 @@ export const renderPdf = (page: Html, { landscape = false } = {}) =>
     try {
       const tab = await context.newPage();
       await tab.setContent(page.text, { waitUntil: "load", timeout: 15_000 });
+      // Decode any logo format (PNG, WebP, SVG, interlaced) and put light transparent logos on a navy badge.
+      await tab
+        .evaluate(async () => {
+          const img = document.querySelector<HTMLImageElement>("img.company-logo");
+          const wrap = img?.closest(".logo-wrap");
+          if (!img || !wrap) return;
+          await img.decode();
+          if (!img.naturalWidth || !img.naturalHeight) return;
+          const scale = Math.min(1, 256 / Math.max(img.naturalWidth, img.naturalHeight));
+          const w = Math.max(1, Math.round(img.naturalWidth * scale));
+          const h = Math.max(1, Math.round(img.naturalHeight * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          ctx.drawImage(img, 0, 0, w, h);
+          const { data } = ctx.getImageData(0, 0, w, h);
+          let hasTransparency = false;
+          let visibleWeight = 0;
+          let lightWeight = 0;
+          let lumWeighted = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            const a = data[i + 3] ?? 255;
+            if (a < 200) hasTransparency = true;
+            if (a < 32) continue;
+            const r = data[i] ?? 0;
+            const g = data[i + 1] ?? 0;
+            const b = data[i + 2] ?? 0;
+            const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            const weight = a / 255;
+            visibleWeight += weight;
+            lumWeighted += lum * weight;
+            if (lum >= 165) lightWeight += weight;
+          }
+          if (
+            hasTransparency &&
+            visibleWeight > 0 &&
+            (lumWeighted / visibleWeight >= 170 || lightWeight / visibleWeight >= 0.65)
+          ) {
+            wrap.classList.add("logo-dark");
+          }
+        })
+        .catch((err: unknown) => {
+          logger.warn({ err }, "Could not inspect company logo contrast for PDF");
+        });
       return await tab.pdf({
         format: "A4",
         landscape,

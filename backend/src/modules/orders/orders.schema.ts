@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { SalesOrderStatus } from "../../generated/prisma/enums.js";
-import { moneySchema, positiveQuantitySchema } from "../../lib/money.js";
+import { PaymentMethod, SalesOrderStatus } from "../../generated/prisma/enums.js";
+import { moneySchema, positiveMoneySchema, positiveQuantitySchema } from "../../lib/money.js";
 import { pageQuery } from "../../lib/pagination.js";
 import {
   daySchema,
@@ -46,17 +46,37 @@ export const orderSchema = z.object({
     .refine((lines) => new Set(lines.map((line) => line.itemId)).size === lines.length),
 });
 
-export const newOrderSchema = orderSchema.extend({ id: newId });
+const orderPaymentSchema = z
+  .object({
+    amount: positiveMoneySchema,
+    method: z.enum(PaymentMethod),
+    accountId: z.uuid(),
+    reference: optionalText(100),
+    chequeDate: optionalDay,
+    bankName: optionalText(100),
+  })
+  .refine((payment) => payment.method !== "CHEQUE" || payment.reference, {
+    path: ["reference"],
+  });
+
+export const newOrderSchema = orderSchema.extend({
+  id: newId,
+  payment: orderPaymentSchema.optional(),
+});
 
 export const approveSchema = z.object({
   /** Needed when the order goes against the credit rules. */
   overrideReason: z.string().trim().min(3).max(300).optional(),
 });
 
+export const orderDisplayStatuses = ["PROCESSING", "COMPLETE", "CANCELLED"] as const;
+export type OrderDisplayStatus = (typeof orderDisplayStatuses)[number];
+const orderFilterStatuses = [...Object.values(SalesOrderStatus), "PROCESSING", "COMPLETE"] as const;
+
 export const listOrdersSchema = z.object({
   ...pageQuery,
   search: z.string().trim().max(100).optional(),
-  status: z.enum(SalesOrderStatus).optional(),
+  status: z.enum(orderFilterStatuses).optional(),
   /** Orders that can still be delivered. */
   open: z.enum(["true"]).optional(),
   dealerId: z.uuid().optional(),

@@ -40,7 +40,7 @@ export function DealerSelect({ current, ...props }: DealerSelectProps) {
       options={[
         { value: "", label: t("chooseDealer") },
         ...(missing ? [{ value: current.id, label: current.name }] : []),
-        ...data.map(({ id, code, name }) => ({ value: id, label: `${name} (${code})` })),
+        ...data.map(({ id, name }) => ({ value: id, label: name })),
       ]}
       required
       {...props}
@@ -61,7 +61,7 @@ export function DealerFilter({ value, onChange }: { value: string; onChange: (id
       onChange={(event) => onChange(event.target.value)}
       options={[
         { value: "", label: listT("all") },
-        ...data.map(({ id, code, name }) => ({ value: id, label: `${name} (${code})` })),
+        ...data.map(({ id, name }) => ({ value: id, label: name })),
       ]}
     />
   );

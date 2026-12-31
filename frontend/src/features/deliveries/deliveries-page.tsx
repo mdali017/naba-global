@@ -68,6 +68,11 @@ export function DeliveriesPage() {
           },
         ]}
         hrefOf={(row) => `/deliveries/${row.id}`}
+        editHrefOf={(row) =>
+          row.status === "DRAFT" && permissions.includes("deliveries.create")
+            ? `/deliveries/${row.id}/edit`
+            : null
+        }
         filterNames={["dealerId"]}
         filters={
           <DealerFilter

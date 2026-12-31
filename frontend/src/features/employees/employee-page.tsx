@@ -44,7 +44,7 @@ export function EmployeePage({ id }: { id: string }) {
   );
 }
 
-function EmployeeForm({ employee }: { employee?: Employee }) {
+export function EmployeeForm({ employee }: { employee?: Employee }) {
   const t = useTranslations("Employees");
   const dealersT = useTranslations("Dealers");
   const usersT = useTranslations("Users");

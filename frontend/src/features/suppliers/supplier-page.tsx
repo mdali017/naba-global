@@ -68,7 +68,7 @@ export function SupplierPage({ id }: { id: string }) {
   );
 }
 
-function SupplierForm({ supplier }: { supplier?: SupplierDetail }) {
+export function SupplierForm({ supplier }: { supplier?: SupplierDetail }) {
   const t = useTranslations("Suppliers");
   const dealersT = useTranslations("Dealers");
   const usersT = useTranslations("Users");

@@ -54,10 +54,6 @@ export async function priceInput(db: Db, auth: AuthContext, input: OrderInput) {
       })
     ).map((item) => [item.id, item]),
   );
-  const byHand = [input.discount, ...lines.map((line) => line.discount)];
-  if (!settings.discountEnabled && byHand.some((amount) => Number(amount) > 0)) {
-    throw new AppError(409, "SWITCHED_OFF", "Discounts are switched off");
-  }
   const rules = settings.discountEnabled
     ? await discountRulesFor(db, companyId, dealer.id, date)
     : [];
@@ -133,7 +129,7 @@ export async function priceInput(db: Db, auth: AuthContext, input: OrderInput) {
       pricesIncludeVat: settings.vatEnabled && settings.pricesIncludeVat,
       orderDiscount: moneyText(input.discount),
       transportCharge: moneyText(input.transportCharge),
-      overDiscounted: priced.manualPercent.gt(settings.maxDiscount),
+      overDiscounted: settings.discountEnabled && priced.manualPercent.gt(settings.maxDiscount),
       grossAmount: moneyText(priced.gross),
       discountAmount: moneyText(priced.discount),
       netAmount: moneyText(priced.net),

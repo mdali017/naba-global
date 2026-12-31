@@ -30,7 +30,15 @@ const tones = {
 
 export type DocumentStatus = keyof typeof tones;
 
-export function DocumentStatusBadge({ status }: { status: DocumentStatus }) {
+export function DocumentStatusBadge({
+  status,
+  label,
+  tone,
+}: {
+  status: DocumentStatus;
+  label?: string;
+  tone?: Tone;
+}) {
   const t = useTranslations("DocumentStatus");
-  return <Badge tone={tones[status]}>{t(status)}</Badge>;
+  return <Badge tone={tone ?? tones[status]}>{label ?? t(status)}</Badge>;
 }

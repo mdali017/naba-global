@@ -16,7 +16,8 @@ test.describe("finding the way", () => {
     await expect(back(page)).toHaveCount(0);
 
     await page.goto("/suppliers?status=active");
-    await rowOf(page, "Sample Chemicals").getByRole("link").click();
+    await rowOf(page, "Sample Chemicals").getByRole("button", { name: "View Sample Chemicals" }).click();
+    await page.getByRole("dialog", { name: "Sample Chemicals" }).getByRole("link", { name: "Open" }).click();
     await expect(page).toHaveURL(/\/suppliers\/[0-9a-f-]{36}$/);
     await back(page).click();
     await expect(page).toHaveURL("/suppliers?status=active");
@@ -103,14 +104,14 @@ test.describe("finding the way", () => {
   test("a reload shows the same form as a page, and going back closes the dialog", async ({ page }) => {
     await page.goto("/");
     await main(page).getByRole("link", { name: "New order" }).click();
-    await expect(page.getByRole("dialog", { name: "Add order" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "New order" })).toBeVisible();
     await page.goBack();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.goForward();
-    await expect(page.getByRole("dialog", { name: "Add order" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "New order" })).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole("heading", { level: 1, name: "Add order" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "New order" })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await back(page).click();
     await expect(page).toHaveURL("/orders");

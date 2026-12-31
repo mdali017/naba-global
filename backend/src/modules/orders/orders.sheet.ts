@@ -1,17 +1,24 @@
 import type { SalesOrderStatus } from "../../generated/prisma/enums.js";
 import type { Language, SheetColumn } from "../../services/spreadsheet.service.js";
+import type { OrderDisplayStatus } from "./orders.schema.js";
 import type { listOrders } from "./orders.service.js";
 
 type Row = Awaited<ReturnType<typeof listOrders>>["data"][number];
 
-const statuses: Record<SalesOrderStatus, Record<Language, string>> = {
-  DRAFT: { en: "Draft", bn: "খসড়া" },
+export const orderDisplayStatusNames: Record<OrderDisplayStatus, Record<Language, string>> = {
+  PROCESSING: { en: "Processing", bn: "প্রসেসিং" },
+  COMPLETE: { en: "Complete", bn: "সম্পন্ন" },
+  CANCELLED: { en: "Cancel", bn: "বাতিল" },
+};
+
+export const orderStatusNames: Record<SalesOrderStatus, Record<Language, string>> = {
+  DRAFT: { en: "Processing", bn: "প্রসেসিং" },
   PENDING: { en: "Waiting for approval", bn: "অনুমোদনের অপেক্ষায়" },
   APPROVED: { en: "Approved", bn: "অনুমোদিত" },
   PARTLY_DELIVERED: { en: "Partly delivered", bn: "আংশিক ডেলিভারি" },
   DELIVERED: { en: "Delivered", bn: "ডেলিভারি হয়েছে" },
   CLOSED: { en: "Closed", bn: "বন্ধ" },
-  CANCELLED: { en: "Cancelled", bn: "বাতিল" },
+  CANCELLED: { en: "Cancel", bn: "বাতিল" },
 };
 
 export const orderColumns = (language: Language): SheetColumn<Row>[] => [
@@ -25,6 +32,10 @@ export const orderColumns = (language: Language): SheetColumn<Row>[] => [
     value: (row) => row.salesExecutive?.name,
   },
   { header: { en: "Deliver on", bn: "কবে ডেলিভারি" }, value: (row) => row.deliveryDate },
-  { header: { en: "Status", bn: "অবস্থা" }, width: 24, value: (row) => statuses[row.status][language] },
+  {
+    header: { en: "Status", bn: "অবস্থা" },
+    width: 24,
+    value: (row) => orderDisplayStatusNames[row.displayStatus][language],
+  },
   { header: { en: "Total", bn: "মোট" }, format: "money", value: (row) => row.total },
 ];

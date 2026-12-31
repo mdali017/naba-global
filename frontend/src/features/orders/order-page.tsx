@@ -8,6 +8,7 @@ import { DocumentStatusBadge } from "@/components/shared/document-status-badge";
 import { Facts } from "@/components/shared/facts";
 import { OpenLink } from "@/components/shared/open-link";
 import { PageHeader } from "@/components/shared/page-header";
+import { PrintButton } from "@/components/shared/print-button";
 import { QueryState } from "@/components/shared/query-state";
 import { TwoLines } from "@/components/shared/two-lines";
 import { Alert } from "@/components/ui/alert";
@@ -20,6 +21,7 @@ import { useFormatters } from "@/lib/use-formatters";
 import { type OrderDetail, type OrderLine, ordersApi } from "./api";
 import { CreditCheck } from "./credit-check";
 import { OrderTotals } from "./order-form";
+import { OrderStatusBadge } from "./order-status-badge";
 
 export function OrderPage({ id }: { id: string }) {
   const t = useTranslations("Orders");
@@ -28,7 +30,14 @@ export function OrderPage({ id }: { id: string }) {
     <>
       <PageHeader
         title={order.data?.number ?? t("order")}
-        meta={order.data && <DocumentStatusBadge status={order.data.status} />}
+        meta={
+          order.data &&
+          (order.data.displayStatus !== "PROCESSING" || order.data.status === "DRAFT" ? (
+            <OrderStatusBadge status={order.data.displayStatus} />
+          ) : (
+            <DocumentStatusBadge status={order.data.status} />
+          ))
+        }
         actions={order.data && <Actions order={order.data} />}
       />
       <QueryState query={order}>{(data) => <Order order={data} />}</QueryState>
@@ -49,9 +58,22 @@ function Actions({ order }: { order: OrderDetail }) {
   const isOpen = status === "APPROVED" || status === "PARTLY_DELIVERED";
   const mayApprove = may("orders.approve");
   const isBlocked = (credit?.problems.length ?? 0) > 0;
+  const prints = [
+    { label: t("orderInvoice"), path: `/orders/${id}/pdf`, name: order.number },
+    ...(may("payments.view")
+      ? order.payments
+          .filter((payment) => payment.status === "POSTED" || payment.status === "PENDING_CLEARANCE")
+          .map((payment) => ({
+            label: `${t("receiptLabel")} (${payment.number})`,
+            path: `/payments/${payment.id}/pdf`,
+            name: payment.number,
+          }))
+      : []),
+  ];
 
   return (
     <ActionBar>
+      <PrintButton prints={prints} />
       {isDraft && may("orders.create") && (
         <ButtonLink variant="secondary" href={`/orders/${id}/edit`}>
           {commonT("edit")}
@@ -125,9 +147,10 @@ function Order({ order }: { order: OrderDetail }) {
   const dealersT = useTranslations("Dealers");
   const usersT = useTranslations("Users");
   const navT = useTranslations("Nav");
+  const methodT = useTranslations("PaymentMethods");
   const format = useFormatters();
   const { permissions } = useSession();
-  const { lines, status, credit, deliveries, invoices } = order;
+  const { lines, status, credit, deliveries, invoices, payments } = order;
   const isApproved = !["DRAFT", "PENDING"].includes(status);
   const withVat = lines.some((line) => Number(line.taxRate) > 0);
   const withDiscount = Number(order.discountAmount) > 0;
@@ -275,6 +298,37 @@ function Order({ order }: { order: OrderDetail }) {
               },
             ]}
             rows={invoices}
+            rowKey={(row) => row.id}
+          />
+        </Card>
+      )}
+      {payments.length > 0 && (
+        <Card title={t("orderPayments")}>
+          <DataTable
+            caption={t("orderPayments")}
+            columns={[
+              { key: "number", header: documentT("number"), cell: (row) => row.number },
+              { key: "date", header: documentT("date"), cell: (row) => format.date(row.date) },
+              { key: "method", header: t("paymentSection"), cell: (row) => methodT(row.method) },
+              {
+                key: "amount",
+                header: t("amount"),
+                align: "end",
+                cell: (row) => format.money(row.amount),
+              },
+              {
+                key: "status",
+                header: usersT("status"),
+                cell: (row) => <DocumentStatusBadge status={row.status} />,
+              },
+              {
+                key: "actions",
+                header: usersT("actions"),
+                align: "end",
+                cell: (row) => <OpenLink href={`/payments/${row.id}`} name={row.number} />,
+              },
+            ]}
+            rows={payments}
             rowKey={(row) => row.id}
           />
         </Card>

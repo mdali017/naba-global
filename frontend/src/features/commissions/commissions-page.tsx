@@ -5,7 +5,7 @@ import { type Column, DataTable } from "@/components/shared/data-table";
 import { DocumentStatusBadge } from "@/components/shared/document-status-badge";
 import { FilterBar } from "@/components/shared/filter-bar";
 import { ListPanel } from "@/components/shared/list-panel";
-import { OpenLink } from "@/components/shared/open-link";
+import { RowActions } from "@/components/shared/row-actions";
 import { PageHeader } from "@/components/shared/page-header";
 import { TwoLines } from "@/components/shared/two-lines";
 import { Alert } from "@/components/ui/alert";
@@ -78,7 +78,9 @@ export function CommissionsPage() {
       key: "actions",
       header: usersT("actions"),
       align: "end",
-      cell: (row) => <OpenLink href={`/pricing-rules/commissions/${row.id}`} name={row.number} />,
+      cell: (row) => (
+        <RowActions name={row.number} viewHref={`/pricing-rules/commissions/${row.id}`} />
+      ),
     },
   ];
 

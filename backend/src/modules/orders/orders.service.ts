@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { fromDate, toDate } from "../../lib/dates.js";
 import { AppError } from "../../lib/errors.js";
@@ -5,15 +6,141 @@ import { costText, Decimal, moneyText, quantityText, sum } from "../../lib/money
 import { pageMeta, toSkipTake } from "../../lib/pagination.js";
 import { type Db, prisma } from "../../lib/prisma.js";
 import { auditChange, type RequestMeta } from "../../services/audit.service.js";
+import { creditLines, useCredit } from "../../services/dealer-credit.service.js";
 import { createOnce, documentNotFound, lockDocument } from "../../services/document.service.js";
+import { postJournal } from "../../services/ledger.service.js";
+import { takeNumber } from "../../services/sequence.service.js";
 import { itemStock, reserveStock } from "../../services/stock.service.js";
 import type { AuthContext } from "../auth/auth.repository.js";
 import { dealerScope, lockDealer } from "../dealers/dealers.repository.js";
+import { assertMoneyAccount } from "../money-accounts/check-account.js";
 import { checkCredit } from "./credit.service.js";
 import { priceInput } from "./order-pricing.js";
-import type { ApproveInput, ListOrdersQuery, NewOrderInput, OrderInput } from "./orders.schema.js";
+import type {
+  ApproveInput,
+  ListOrdersQuery,
+  NewOrderInput,
+  OrderDisplayStatus,
+  OrderInput,
+} from "./orders.schema.js";
 
 const kind = "order";
+
+const simpleFilterSet = new Set<string>(["PROCESSING", "COMPLETE", "CANCELLED"]);
+
+type OrderStatusSeed = {
+  id: string;
+  number: string;
+  dealerId: string;
+  status: string;
+  total: Prisma.Decimal;
+};
+
+type OrderDisplayState = {
+  displayStatus: OrderDisplayStatus;
+  paidAmount: Decimal;
+  dueAmount: Decimal;
+};
+
+/**
+ * Computes the simple 3-state order status from live DB state:
+ * - CANCELLED when the order was cancelled OR has a posted sales return on any of its invoices
+ * - COMPLETE when due is 0 (deduplicated POSTED payments linked via order note or invoice allocation)
+ * - PROCESSING otherwise (including pending cheques, which never reduce due)
+ */
+async function computeOrderDisplayStates(
+  db: Db,
+  companyId: string,
+  orders: OrderStatusSeed[],
+): Promise<Map<string, OrderDisplayState>> {
+  const result = new Map<string, OrderDisplayState>();
+  if (orders.length === 0) return result;
+
+  const orderIds = orders.map((order) => order.id);
+  const orderNotes = orders.map((order) => `Order ${order.number}`);
+
+  const [postedReturns, notePayments, invoices] = await Promise.all([
+    db.salesReturn.findMany({
+      where: { companyId, status: "POSTED", invoice: { orderId: { in: orderIds } } },
+      select: { invoice: { select: { orderId: true } } },
+    }),
+    db.dealerPayment.findMany({
+      where: { companyId, status: "POSTED", note: { in: orderNotes } },
+      select: { id: true, dealerId: true, note: true, amount: true },
+    }),
+    db.invoice.findMany({
+      where: { companyId, orderId: { in: orderIds } },
+      select: { id: true, orderId: true },
+    }),
+  ]);
+
+  const returnedOrderIds = new Set(postedReturns.map((row) => row.invoice.orderId));
+  const notePaymentsByOrder = new Map<string, { id: string; dealerId: string; amount: Decimal }[]>();
+  for (const payment of notePayments) {
+    if (!payment.note) continue;
+    const list = notePaymentsByOrder.get(payment.note) ?? [];
+    list.push({ id: payment.id, dealerId: payment.dealerId, amount: new Decimal(payment.amount) });
+    notePaymentsByOrder.set(payment.note, list);
+  }
+
+  const invoiceToOrder = new Map(invoices.map((invoice) => [invoice.id, invoice.orderId]));
+  const allocPaymentsByOrder = new Map<string, Map<string, Decimal>>();
+  if (invoices.length > 0) {
+    const allocations = await db.dealerAllocation.findMany({
+      where: {
+        companyId,
+        target: "INVOICE",
+        targetId: { in: invoices.map((invoice) => invoice.id) },
+        source: "PAYMENT",
+        voidedAt: null,
+      },
+      select: { sourceId: true, targetId: true, amount: true },
+    });
+    if (allocations.length > 0) {
+      const paymentIds = [...new Set(allocations.map((row) => row.sourceId))];
+      const postedIds = new Set(
+        (
+          await db.dealerPayment.findMany({
+            where: { companyId, id: { in: paymentIds }, status: "POSTED" },
+            select: { id: true },
+          })
+        ).map((row) => row.id),
+      );
+      for (const allocation of allocations) {
+        if (!postedIds.has(allocation.sourceId)) continue;
+        const orderId = invoiceToOrder.get(allocation.targetId);
+        if (!orderId) continue;
+        const perPayment = allocPaymentsByOrder.get(orderId) ?? new Map<string, Decimal>();
+        perPayment.set(
+          allocation.sourceId,
+          (perPayment.get(allocation.sourceId) ?? new Decimal(0)).plus(allocation.amount),
+        );
+        allocPaymentsByOrder.set(orderId, perPayment);
+      }
+    }
+  }
+
+  for (const order of orders) {
+    const total = new Decimal(order.total);
+    const seen = new Map<string, Decimal>();
+    for (const payment of notePaymentsByOrder.get(`Order ${order.number}`) ?? []) {
+      if (payment.dealerId === order.dealerId) seen.set(payment.id, payment.amount);
+    }
+    for (const [paymentId, allocated] of allocPaymentsByOrder.get(order.id) ?? []) {
+      if (!seen.has(paymentId)) seen.set(paymentId, allocated);
+    }
+    const paidAmount = sum([...seen.values()]);
+    const dueAmount = Decimal.max(total.minus(paidAmount), 0);
+    const displayStatus: OrderDisplayStatus =
+      order.status === "CANCELLED" || returnedOrderIds.has(order.id)
+        ? "CANCELLED"
+        : dueAmount.lte(0)
+          ? "COMPLETE"
+          : "PROCESSING";
+    result.set(order.id, { displayStatus, paidAmount, dueAmount });
+  }
+  return result;
+}
 
 const listFields = {
   id: true,
@@ -33,30 +160,90 @@ export async function listOrders(
 ) {
   const { search, status, open, dealerId, from, to, sort, order } = query;
   const contains = { contains: search, mode: "insensitive" } as const;
-  const where: Prisma.SalesOrderWhereInput = {
+  const baseWhere: Prisma.SalesOrderWhereInput = {
     companyId: auth.companyId,
     dealer: dealerScope(auth),
-    status: open ? { in: ["APPROVED", "PARTLY_DELIVERED"] } : status,
     dealerId,
     date: { gte: from && toDate(from), lte: to && toDate(to) },
     OR: search ? [{ number: contains }, { dealer: { name: contains } }] : undefined,
   };
-  const [rows, total] = await Promise.all([
-    prisma.salesOrder.findMany({
-      where,
-      select: listFields,
-      orderBy: [{ [sort]: order }, { number: order }],
-      ...page,
-    }),
-    prisma.salesOrder.count({ where }),
-  ]);
-  const data = rows.map(({ date, deliveryDate, total: value, salesExecutive, ...row }) => ({
-    ...row,
-    date: fromDate(date),
-    deliveryDate: deliveryDate && fromDate(deliveryDate),
-    salesExecutive: salesExecutive?.user ?? null,
-    total: moneyText(value),
-  }));
+  const orderBy = [{ [sort]: order }, { number: order }] as const;
+
+  let rows: Prisma.SalesOrderGetPayload<{ select: typeof listFields }>[];
+  let total: number;
+  let states: Map<string, OrderDisplayState>;
+
+  if (!open && status && simpleFilterSet.has(status)) {
+    const candidates = await prisma.salesOrder.findMany({
+      where: baseWhere,
+      select: { id: true, number: true, dealerId: true, status: true, total: true },
+      orderBy: [...orderBy],
+    });
+    const allStates = await computeOrderDisplayStates(prisma, auth.companyId, candidates);
+    const matchingIds = candidates
+      .filter((candidate) => allStates.get(candidate.id)?.displayStatus === status)
+      .map((candidate) => candidate.id);
+    total = matchingIds.length;
+    const pageIds = matchingIds.slice(page.skip, page.skip + page.take);
+    const fetched =
+      pageIds.length > 0
+        ? await prisma.salesOrder.findMany({
+            where: { companyId: auth.companyId, id: { in: pageIds } },
+            select: listFields,
+          })
+        : [];
+    const byId = new Map(fetched.map((row) => [row.id, row]));
+    rows = pageIds.flatMap((id) => {
+      const found = byId.get(id);
+      return found ? [found] : [];
+    });
+    states = allStates;
+  } else {
+    const where: Prisma.SalesOrderWhereInput = {
+      ...baseWhere,
+      status: open
+        ? { in: ["APPROVED", "PARTLY_DELIVERED"] }
+        : (status as Prisma.SalesOrderWhereInput["status"]),
+    };
+    [rows, total] = await Promise.all([
+      prisma.salesOrder.findMany({
+        where,
+        select: listFields,
+        orderBy: [...orderBy],
+        ...page,
+      }),
+      prisma.salesOrder.count({ where }),
+    ]);
+    states = await computeOrderDisplayStates(
+      prisma,
+      auth.companyId,
+      rows.map((row) => ({
+        id: row.id,
+        number: row.number,
+        dealerId: row.dealer.id,
+        status: row.status,
+        total: row.total,
+      })),
+    );
+  }
+
+  const data = rows.map(({ date, deliveryDate, total: value, salesExecutive, ...row }) => {
+    const state = states.get(row.id) ?? {
+      displayStatus: "PROCESSING" as const,
+      paidAmount: new Decimal(0),
+      dueAmount: new Decimal(value),
+    };
+    return {
+      ...row,
+      displayStatus: state.displayStatus,
+      paidAmount: moneyText(state.paidAmount),
+      dueAmount: moneyText(state.dueAmount),
+      date: fromDate(date),
+      deliveryDate: deliveryDate && fromDate(deliveryDate),
+      salesExecutive: salesExecutive?.user ?? null,
+      total: moneyText(value),
+    };
+  });
   return { data, meta: pageMeta(query, total) };
 }
 
@@ -137,13 +324,36 @@ export async function getOrder(auth: AuthContext, id: string) {
   if (!row) throw documentNotFound();
   const { lines, deliveries, invoices, salesExecutive, date, deliveryDate, ...order } = row;
   const delivered = await deliveredQuantities(prisma, companyId, id);
+  const displayStates = await computeOrderDisplayStates(prisma, companyId, [
+    { id: order.id, number: order.number, dealerId: order.dealer.id, status: order.status, total: order.total },
+  ]);
+  const displayState = displayStates.get(order.id) ?? {
+    displayStatus: "PROCESSING" as const,
+    paidAmount: new Decimal(0),
+    dueAmount: new Decimal(order.total),
+  };
   const isOpen = order.status === "APPROVED" || order.status === "PARTLY_DELIVERED";
   const isWaiting = order.status === "DRAFT" || order.status === "PENDING";
-  const mayDo = (permission: "dealers.view" | "invoices.view") =>
+  const mayDo = (permission: "dealers.view" | "invoices.view" | "payments.view") =>
     auth.permissions.includes(permission);
+  const payments = mayDo("payments.view")
+    ? await prisma.dealerPayment.findMany({
+        where: {
+          companyId,
+          dealerId: order.dealer.id,
+          note: `Order ${order.number}`,
+          status: { in: ["CLAIMED", "PENDING_CLEARANCE", "POSTED"] },
+        },
+        select: { id: true, number: true, date: true, amount: true, status: true, method: true },
+        orderBy: { number: "asc" },
+      })
+    : [];
 
   return {
     ...order,
+    displayStatus: displayState.displayStatus,
+    paidAmount: moneyText(displayState.paidAmount),
+    dueAmount: moneyText(displayState.dueAmount),
     date: fromDate(date),
     deliveryDate: deliveryDate && fromDate(deliveryDate),
     salesExecutive: salesExecutive?.user ?? null,
@@ -167,6 +377,11 @@ export async function getOrder(auth: AuthContext, id: string) {
           total: moneyText(entry.total),
         }))
       : [],
+    payments: payments.map((entry) => ({
+      ...entry,
+      date: fromDate(entry.date),
+      amount: moneyText(entry.amount),
+    })),
     lines: lines.map((line) => {
       const done = delivered(line.id);
       const remaining = Decimal.max(new Decimal(line.quantity).minus(done), 0);
@@ -262,15 +477,87 @@ async function toRow(db: Db, auth: AuthContext, input: OrderInput) {
   };
 }
 
-export function createOrder(auth: AuthContext, { id, ...input }: NewOrderInput, meta: RequestMeta) {
-  const { companyId, userId } = auth;
+export function createOrder(
+  auth: AuthContext,
+  { id, payment, ...input }: NewOrderInput,
+  meta: RequestMeta,
+) {
+  const { companyId, userId, permissions, assignedOnly } = auth;
+  if (payment && !permissions.includes("payments.create")) {
+    throw new AppError(403, "FORBIDDEN", "Needs permission payments.create");
+  }
   return createOnce(kind, auth, meta, id, async (tx, number) => {
     const { header, lines, summary } = await toRow(tx, auth, input);
     await tx.salesOrder.create({ data: { id, companyId, number, createdBy: userId, ...header } });
     await tx.salesOrderLine.createMany({
       data: lines.map((line) => ({ ...line, companyId, orderId: id })),
     });
-    return summary;
+    if (!payment) return summary;
+
+    await lockDealer(tx, companyId, header.dealerId);
+    await assertMoneyAccount(tx, companyId, payment);
+    const paymentId = randomUUID();
+    const receiptNumber = await takeNumber(tx, companyId, "receipt");
+    const isCheque = payment.method === "CHEQUE";
+    const mayPost = permissions.includes("payments.post");
+    const status = mayPost ? (isCheque ? "PENDING_CLEARANCE" : "POSTED") : "CLAIMED";
+    const amount = new Decimal(payment.amount);
+
+    await tx.dealerPayment.create({
+      data: {
+        id: paymentId,
+        companyId,
+        number: receiptNumber,
+        dealerId: header.dealerId,
+        date: header.date,
+        amount: moneyText(amount),
+        method: payment.method,
+        accountId: payment.accountId,
+        reference: payment.reference,
+        chequeDate: isCheque && payment.chequeDate ? toDate(payment.chequeDate) : null,
+        bankName: isCheque ? payment.bankName : null,
+        collectorId: assignedOnly ? userId : (header.salesExecutiveId ?? null),
+        note: `Order ${number}`,
+        status,
+        ...(status === "POSTED" && { postedOn: header.date }),
+        createdBy: userId,
+      },
+    });
+    let advance: string | undefined;
+    if (status === "POSTED") {
+      const used = await useCredit(tx, auth, {
+        source: "PAYMENT",
+        sourceId: paymentId,
+        dealerId: header.dealerId,
+        available: amount,
+        date: input.date,
+      });
+      await postJournal(tx, auth, {
+        date: input.date,
+        sourceType: "receipt",
+        sourceId: paymentId,
+        sourceNumber: receiptNumber,
+        event: "post",
+        description: payment.reference ?? `Order ${number}`,
+        lines: [{ accountId: payment.accountId, debit: amount }, ...creditLines(header.dealerId, amount, used)],
+      });
+      advance = moneyText(amount.minus(used));
+    }
+    await auditChange(tx, auth, meta, {
+      action: status === "POSTED" ? "receipt.post" : status === "PENDING_CLEARANCE" ? "receipt.accept" : "receipt.create",
+      targetType: "receipt",
+      targetId: paymentId,
+      after: {
+        name: receiptNumber,
+        order: number,
+        dealer: summary.dealer,
+        amount: moneyText(amount),
+        method: payment.method,
+        status,
+        ...(advance && { advance }),
+      },
+    });
+    return { ...summary, receipt: receiptNumber };
   });
 }
 

@@ -40,6 +40,10 @@ h2{margin:0 0 2px;font-size:10px;font-weight:600;color:#5b6773}
 p{margin:0}
 header{display:flex;justify-content:space-between;gap:24px;padding-bottom:10px;border-bottom:2px solid #03045e}
 header img{max-height:52px;max-width:150px;margin-bottom:4px}
+.logo-wrap{display:inline-block;margin-bottom:4px;line-height:0}
+.logo-wrap img{max-height:52px;max-width:150px;margin:0;display:block}
+.logo-wrap.logo-dark{margin-bottom:6px;padding:6px 10px;border-radius:6px;background:#03045e}
+.logo-wrap.logo-dark img{max-height:40px;max-width:140px}
 .company{font-size:14px;font-weight:600}
 .muted{color:#5b6773}
 .title{text-align:right}
@@ -90,6 +94,9 @@ export async function startPrint(companyId: string, language: Language) {
     : null;
   const say = <T>(en: T, bn: T) => (language === "bn" ? bn : en);
   const image = logo && `data:${logo.contentType};base64,${Buffer.from(logo.content).toString("base64")}`;
+  const logoHtml = image
+    ? html`<span class="logo-wrap"><img class="company-logo" src="${image}" alt=""></span>`
+    : undefined;
 
   const page = ({ title, number, lines = [], body, isForm }: Document) => html`<!doctype html>
 <html lang="${language}"><head><meta charset="utf-8"><title>${number ?? title}</title>
@@ -97,7 +104,7 @@ export async function startPrint(companyId: string, language: Language) {
 ${
   !isForm &&
   html`<header>
-  <div>${image && html`<img src="${image}" alt="">`}
+  <div>${logoHtml}
     <p class="company">${company.name}</p>
     <p class="muted" style="white-space:pre-line">${company.address}</p>
     <p class="muted">${[company.phone, company.email, company.website].filter(Boolean).join(" · ")}</p>

@@ -79,6 +79,11 @@ export function EntriesPage() {
           },
         ]}
         hrefOf={(row) => `/accounts/${row.id}`}
+        editHrefOf={(row) =>
+          row.status === "PENDING" && permissions.includes("accounts.create")
+            ? `/accounts/${row.id}/edit`
+            : null
+        }
         filterNames={["type"]}
         filters={
           <SelectField

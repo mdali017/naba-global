@@ -6,7 +6,7 @@ import { DocumentStatusBadge } from "@/components/shared/document-status-badge";
 import { ExportButton } from "@/components/shared/export-button";
 import { FilterBar } from "@/components/shared/filter-bar";
 import { ListPanel } from "@/components/shared/list-panel";
-import { OpenLink } from "@/components/shared/open-link";
+import { RowActions } from "@/components/shared/row-actions";
 import { PageHeader } from "@/components/shared/page-header";
 import { TwoLines } from "@/components/shared/two-lines";
 import { SelectField } from "@/components/ui/select-field";
@@ -66,7 +66,7 @@ export function InvoicesPage() {
       key: "actions",
       header: usersT("actions"),
       align: "end",
-      cell: (row) => <OpenLink href={`/invoices/${row.id}`} name={row.number} />,
+      cell: (row) => <RowActions name={row.number} viewHref={`/invoices/${row.id}`} />,
     },
   ];
 

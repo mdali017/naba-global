@@ -84,6 +84,11 @@ export function BillsPage() {
         statuses={["DRAFT", "POSTED", "REVERSED", "CANCELLED"]}
         columns={columns}
         hrefOf={(row) => `/supplier-bills/${row.id}`}
+        editHrefOf={(row) =>
+          row.status === "DRAFT" && permissions.includes("supplierBills.create")
+            ? `/supplier-bills/${row.id}/edit`
+            : null
+        }
         filterNames={["supplierId", "overdue"]}
         filters={
           <>

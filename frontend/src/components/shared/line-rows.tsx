@@ -16,11 +16,12 @@ type LineRowsProps<Line> = {
   lines: Keyed<Line>[];
   onChange: (lines: Keyed<Line>[]) => void;
   empty: Line;
+  addLabel?: string;
   children: (line: Keyed<Line>, update: (changes: Partial<Line>) => void) => ReactNode;
 };
 
 /** The items of a document while it is written. The last one cannot be removed. */
-export function LineRows<Line>({ lines, onChange, empty, children }: LineRowsProps<Line>) {
+export function LineRows<Line>({ lines, onChange, empty, addLabel, children }: LineRowsProps<Line>) {
   const t = useTranslations("Documents");
   const format = useFormatters();
 
@@ -59,7 +60,7 @@ export function LineRows<Line>({ lines, onChange, empty, children }: LineRowsPro
         }
       >
         <Plus aria-hidden className="size-4" />
-        {t("addLine")}
+        {addLabel ?? t("addLine")}
       </Button>
     </div>
   );

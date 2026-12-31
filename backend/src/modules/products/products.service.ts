@@ -69,14 +69,16 @@ export async function listOptions(auth: AuthContext) {
       name: true,
       type: true,
       defaultCost: true,
+      dealerPrice: true,
       size: { select: { name: true } },
       unit: { select: { id: true, name: true } },
       units: { select: { unit: { select: { id: true, name: true } } } },
     },
     orderBy: [{ name: "asc" }, { sku: "asc" }],
   });
-  return rows.map(({ defaultCost, size, unit, units, ...row }) => ({
+  return rows.map(({ defaultCost, dealerPrice, size, unit, units, ...row }) => ({
     ...row,
+    dealerPrice: moneyText(dealerPrice),
     size: size?.name ?? null,
     units: [unit, ...units.map((entry) => entry.unit)],
     ...(maySeeCost(auth) && { defaultCost: costText(defaultCost) }),

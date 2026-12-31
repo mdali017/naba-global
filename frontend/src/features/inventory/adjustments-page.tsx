@@ -79,6 +79,11 @@ export function AdjustmentsPage() {
         statuses={["DRAFT", "PENDING", "POSTED", "REVERSED", "CANCELLED"]}
         columns={columns}
         hrefOf={(row) => `/inventory/adjustments/${row.id}`}
+        editHrefOf={(row) =>
+          row.status === "DRAFT" && permissions.includes("inventory.create")
+            ? `/inventory/adjustments/${row.id}/edit`
+            : null
+        }
         filterNames={["type"]}
         filters={
           <SelectField

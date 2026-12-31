@@ -295,7 +295,12 @@ describe("prices of an order", () => {
     const send = (lines: object[], extra = {}) =>
       m.admin.post("/orders", m.orderBody(dealerId, lines as never, extra));
     expect(codeOf(await send([m.sell(free, "1")]))).toBe("PRICE_MISSING");
-    expect(codeOf(await send([m.sell(item, "1", { discount: "1" })]))).toBe("SWITCHED_OFF");
+    // Manual order discounts are accepted even when automatic discount rules are off.
+    const direct = await m.ok(send([m.sell(item, "1", { discount: "1" })]));
+    expect(await m.ok(m.admin.get(`/orders/${direct.id}`))).toMatchObject({
+      total: "99.00",
+      overDiscounted: false,
+    });
 
     await m.settings({ discountEnabled: true, maxDiscount: "10" });
     expect(codeOf(await send([m.sell(item, "1", { discount: "100.01" })]))).toBe("DISCOUNT_TOO_LARGE");
@@ -364,6 +369,136 @@ describe("people", () => {
     expect((await m.ok(m.store.get(`/deliveries/${id}`))).invoice).toBeNull();
     expect((await m.store.get("/invoices")).status).toBe(403);
     expect((await m.ok(m.store.get(`/orders/${order.id}`))).credit).toBeNull();
+  });
+
+  it("can record a cash advance atomically with a new order, while a cheque waits to clear", async () => {
+    const item = await m.goods("500");
+    const dealerId = await m.dealer();
+    const accounts = await m.ok(m.admin.get("/money-accounts"));
+    const cashId = accounts.find((account: { kind: string }) => account.kind === "CASH").id as string;
+    const bankId = accounts.find((account: { kind: string }) => account.kind === "BANK").id as string;
+
+    const cashOrder = m.orderBody(dealerId, [m.sell(item, "2")], {
+      payment: { amount: "400", method: "CASH", accountId: cashId },
+    });
+    const createdCash = await m.ok(m.admin.post("/orders", cashOrder));
+    const cashReceipt = await prisma.dealerPayment.findFirstOrThrow({
+      where: { companyId: m.companyId, dealerId, amount: "400" },
+    });
+    expect(cashReceipt.status).toBe("POSTED");
+    expect(await m.balance(dealerId)).toBe("-400.00");
+    expect((await m.ok(m.admin.get(`/orders/${createdCash.id}`))).payments).toHaveLength(1);
+    expect((await m.ok(m.store.get(`/orders/${createdCash.id}`))).payments).toEqual([]);
+    const enPdf = await m.admin.get(`/orders/${createdCash.id}/pdf?language=en`);
+    expect(enPdf.status).toBe(200);
+    expect(enPdf.headers["content-type"]).toBe("application/pdf");
+    const bnPdf = await m.admin.get(`/orders/${createdCash.id}/pdf?language=bn`);
+    expect(bnPdf.status).toBe(200);
+    expect(bnPdf.headers["content-type"]).toBe("application/pdf");
+
+    const chequeOrder = m.orderBody(dealerId, [m.sell(item, "2")], {
+      payment: { amount: "600", method: "CHEQUE", accountId: bankId, reference: "CHQ-101" },
+    });
+    const createdCheque = await m.ok(m.admin.post("/orders", chequeOrder));
+    const chequeReceipt = await prisma.dealerPayment.findFirstOrThrow({
+      where: { companyId: m.companyId, dealerId, reference: "CHQ-101" },
+    });
+    expect(chequeReceipt.status).toBe("PENDING_CLEARANCE");
+    // Pending cheque does not lower the balance.
+    expect(await m.balance(dealerId)).toBe("-400.00");
+    const chequePdf = await m.admin.get(`/orders/${createdCheque.id}/pdf?language=bn`);
+    expect(chequePdf.status).toBe(200);
+    expect(chequePdf.headers["content-type"]).toBe("application/pdf");
+
+    // Store users cannot attach payments.
+    expect(
+      (
+        await m.store.post(
+          "/orders",
+          m.orderBody(dealerId, [m.sell(item, "1")], {
+            payment: { amount: "100", method: "CASH", accountId: cashId },
+          }),
+        )
+      ).status,
+    ).toBe(403);
+  });
+
+  it("computes simple order displayStatus: PROCESSING, COMPLETE when due is 0, CANCELLED on return", async () => {
+    const item = await m.goods("500", { stock: "50", cost: "200" });
+    const dealerId = await m.dealer();
+    const accounts = await m.ok(m.admin.get("/money-accounts"));
+    const cashId = accounts.find((account: { kind: string }) => account.kind === "CASH").id as string;
+    const bankId = accounts.find((account: { kind: string }) => account.kind === "BANK").id as string;
+
+    // Unpaid order → PROCESSING
+    const unpaid = await m.ok(m.admin.post("/orders", m.orderBody(dealerId, [m.sell(item, "2")])));
+    expect((await m.ok(m.admin.get(`/orders/${unpaid.id}`))).displayStatus).toBe("PROCESSING");
+
+    // Full cheque awaiting clearance does NOT reduce due → still PROCESSING
+    const chequeOrder = await m.ok(
+      m.admin.post(
+        "/orders",
+        m.orderBody(dealerId, [m.sell(item, "2")], {
+          payment: { amount: "1000", method: "CHEQUE", accountId: bankId, reference: "CHQ-STATUS-1" },
+        }),
+      ),
+    );
+    expect((await m.ok(m.admin.get(`/orders/${chequeOrder.id}`))).displayStatus).toBe("PROCESSING");
+
+    // Full cash payment (due = 0) → COMPLETE
+    const paidOrder = await m.ok(
+      m.admin.post(
+        "/orders",
+        m.orderBody(dealerId, [m.sell(item, "2")], {
+          payment: { amount: "1000", method: "CASH", accountId: cashId },
+        }),
+      ),
+    );
+    const paidDetail = await m.ok(m.admin.get(`/orders/${paidOrder.id}`));
+    expect(paidDetail).toMatchObject({ displayStatus: "COMPLETE", dueAmount: "0.00", paidAmount: "1000.00" });
+
+    // Status filters match computed displayStatus
+    const completeList = await m.ok(m.admin.get(`/orders?dealerId=${dealerId}&status=COMPLETE`));
+    expect(completeList.map((row: { id: string }) => row.id)).toContain(paidOrder.id);
+    expect(completeList.map((row: { id: string }) => row.id)).not.toContain(unpaid.id);
+    expect(completeList.map((row: { id: string }) => row.id)).not.toContain(chequeOrder.id);
+
+    const processingList = await m.ok(m.admin.get(`/orders?dealerId=${dealerId}&status=PROCESSING`));
+    expect(processingList.map((row: { id: string }) => row.id)).toEqual(
+      expect.arrayContaining([unpaid.id, chequeOrder.id]),
+    );
+    expect(processingList.map((row: { id: string }) => row.id)).not.toContain(paidOrder.id);
+
+    // Order paid via invoice allocation (without order note) → COMPLETE; posted sales return → CANCELLED
+    const dealer2 = await m.dealer();
+    const invoicedOrder = await m.order(dealer2, [m.sell(item, "2")]);
+    const invoice = await m.deliver(invoicedOrder, ["2"]);
+    await m.pay(dealer2, "1000", {
+      allocations: [{ target: "INVOICE", targetId: invoice.id, amount: "1000" }],
+    });
+    expect((await m.ok(m.admin.get(`/orders/${invoicedOrder.id}`))).displayStatus).toBe("COMPLETE");
+
+    const invDetail = await m.ok(m.admin.get(`/invoices/${invoice.id}`));
+    const returnId = randomUUID();
+    await m.ok(
+      m.admin.post("/sales-returns", {
+        id: returnId,
+        invoiceId: invoice.id,
+        date: today(),
+        reason: "Defective goods returned",
+        lines: [{ invoiceLineId: invDetail.lines[0].id, good: "1", damaged: "0" }],
+      }),
+    );
+    await m.ok(m.admin.post(`/sales-returns/${returnId}/submit`));
+    await m.ok(m.admin.post(`/sales-returns/${returnId}/approve`));
+    expect((await m.ok(m.admin.get(`/orders/${invoicedOrder.id}`))).displayStatus).toBe("CANCELLED");
+
+    const cancelledList = await m.ok(m.admin.get(`/orders?dealerId=${dealer2}&status=CANCELLED`));
+    expect(cancelledList.map((row: { id: string }) => row.id)).toContain(invoicedOrder.id);
+
+    // Reversing the return restores COMPLETE status automatically
+    await m.ok(m.admin.post(`/sales-returns/${returnId}/reverse`, { reason: "Recorded in error" }));
+    expect((await m.ok(m.admin.get(`/orders/${invoicedOrder.id}`))).displayStatus).toBe("COMPLETE");
   });
 });
 

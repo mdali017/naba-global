@@ -1,20 +1,29 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { useId, useMemo, useState } from "react";
 import { ActiveBadge } from "@/components/shared/active-badge";
 import { useBalanceText } from "@/components/shared/balance";
 import { type Column, DataTable } from "@/components/shared/data-table";
 import { FilterBar } from "@/components/shared/filter-bar";
+import { FormDialogContext } from "@/components/shared/form-dialog";
 import { ListActions } from "@/components/shared/list-actions";
 import { ListPanel } from "@/components/shared/list-panel";
-import { OpenLink } from "@/components/shared/open-link";
 import { PageHeader } from "@/components/shared/page-header";
+import { QueryState } from "@/components/shared/query-state";
+import { DeleteRecordModal, RowActions } from "@/components/shared/row-actions";
 import { StatusSortFilters } from "@/components/shared/status-sort-filters";
 import { TwoLines } from "@/components/shared/two-lines";
+import { Alert } from "@/components/ui/alert";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { FormActions, Modal } from "@/components/ui/modal";
 import { SelectField } from "@/components/ui/select-field";
+import { useSession } from "@/lib/session-context";
+import { useApiErrorText } from "@/lib/use-api-error-text";
 import { useFormatters } from "@/lib/use-formatters";
 import { useListParams } from "@/lib/use-list-params";
-import { type Dealer, dealersApi, usePlaces } from "./api";
+import { type Dealer, dealersApi, type Division, usePlaces } from "./api";
+import { DealerForm } from "./dealer-page";
 
 const filters = ["search", "status", "division", "district"];
 
@@ -27,12 +36,27 @@ export function DealersPage() {
   const locale = useLocale();
   const format = useFormatters();
   const balanceText = useBalanceText("dealers");
+  const { permissions } = useSession();
+  const editable = permissions.includes("dealers.create");
+  const remove = dealersApi.useRemove();
   const [params, change] = useListParams();
+  const [viewing, setViewing] = useState<Dealer | null>(null);
+  const [editing, setEditing] = useState<Dealer | null>(null);
+  const [deleting, setDeleting] = useState<Dealer | null>(null);
   const dealers = dealersApi.useList(params);
   const offset = dealers.data ? (dealers.data.page - 1) * dealers.data.pageSize : 0;
   const exportPath = dealersApi.useExportPath(params);
   const { data: places = [] } = usePlaces();
   const division = places.find(({ code }) => code === params.get("division"));
+
+  const openDelete = (row: Dealer) => {
+    remove.reset();
+    setDeleting(row);
+  };
+  const closeDelete = () => {
+    remove.reset();
+    setDeleting(null);
+  };
 
   const districtName = (dealer: Dealer) =>
     places
@@ -78,7 +102,14 @@ export function DealersPage() {
       key: "actions",
       header: usersT("actions"),
       align: "end",
-      cell: (row) => <OpenLink href={`/dealers/${row.id}`} name={row.name} />,
+      cell: (row) => (
+        <RowActions
+          name={row.name}
+          onView={() => setViewing(row)}
+          onEdit={editable ? () => setEditing(row) : undefined}
+          onDelete={editable ? () => openDelete(row) : undefined}
+        />
+      ),
     },
   ];
 
@@ -151,6 +182,159 @@ export function DealersPage() {
           />
         )}
       </ListPanel>
+
+      {viewing && (
+        <DealerViewModal
+          dealer={viewing}
+          places={places}
+          editable={editable}
+          onClose={() => setViewing(null)}
+          onEdit={(dealer) => {
+            setViewing(null);
+            setEditing(dealer);
+          }}
+        />
+      )}
+
+      {editing && <DealerEditModal dealer={editing} onClose={() => setEditing(null)} />}
+
+      {deleting && (
+        <DeleteRecordModal
+          name={deleting.name}
+          remove={remove}
+          onClose={closeDelete}
+          onConfirm={() => remove.mutate(deleting.id, { onSuccess: closeDelete })}
+        />
+      )}
     </>
+  );
+}
+
+function DealerViewModal({
+  dealer,
+  places,
+  editable,
+  onClose,
+  onEdit,
+}: {
+  dealer: Dealer;
+  places: Division[];
+  editable: boolean;
+  onClose: () => void;
+  onEdit: (dealer: Dealer) => void;
+}) {
+  const t = useTranslations("Dealers");
+  const openingT = useTranslations("Opening");
+  const creditT = useTranslations("CreditModes");
+  const commonT = useTranslations("Common");
+  const duesT = useTranslations("Dues");
+  const locale = useLocale();
+  const format = useFormatters();
+  const errorText = useApiErrorText();
+  const balanceText = useBalanceText("dealers");
+  const { permissions } = useSession();
+  const query = dealersApi.useOne(dealer.id);
+  const detail = query.data;
+  const data = detail ?? dealer;
+  const balance = balanceText(data.balance);
+  const opening = detail?.opening && balanceText(detail.opening.amount);
+  const divisionObj = places.find(({ code }) => code === data.division);
+  const districtObj = divisionObj?.districts.find(({ code }) => code === data.district);
+  const creditValue =
+    data.creditMode === "LIMITED" ? format.money(data.creditLimit) : creditT(data.creditMode);
+
+  const facts: [label: string, value: string | null | undefined | false][] = [
+    [t("contactPerson"), data.contactPerson],
+    [t("mobile"), data.mobile],
+    [t("email"), data.email],
+    [t("division"), divisionObj?.[locale]],
+    [t("district"), districtObj?.[locale]],
+    [t("area"), data.area],
+    [t("territory"), data.territory?.name],
+    [t("salesExecutive"), data.salesExecutive?.name],
+    [t("priceList"), data.priceList?.name],
+    [t("creditDays"), data.creditMode !== "CASH_ONLY" && data.creditDays > 0 && format.number(data.creditDays)],
+    [t("bin"), data.bin],
+    [t("tin"), data.tin],
+    [t("billingAddress"), data.billingAddress],
+    [t("deliveryAddress"), data.deliveryAddress],
+  ];
+
+  return (
+    <Modal title={data.name} onClose={onClose}>
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+          <ActiveBadge active={data.isActive} />
+          <span>{data.code}</span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 min-[22.5rem]:grid-cols-2">
+          <div className="min-w-0 rounded-lg border border-border bg-background p-3">
+            <p className="text-xs text-muted">{balance.label}</p>
+            <p className="numeric mt-0.5 text-sm font-semibold wrap-anywhere">{balance.amount}</p>
+          </div>
+          <div className="min-w-0 rounded-lg border border-border bg-background p-3">
+            <p className="text-xs text-muted">{t("credit")}</p>
+            <p className="numeric mt-0.5 text-sm font-semibold wrap-anywhere">{creditValue}</p>
+          </div>
+        </div>
+
+        {opening && (
+          <p className="text-sm text-muted">
+            {openingT("title")}: <span className="font-medium text-text">{opening.amount}</span> ({opening.label},{" "}
+            {format.date(detail!.opening!.date)})
+          </p>
+        )}
+
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm min-[22.5rem]:grid-cols-2">
+          {facts
+            .filter(([, value]) => Boolean(value))
+            .map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-muted">{label}</dt>
+                <dd className="mt-0.5 font-medium wrap-anywhere">{value}</dd>
+              </div>
+            ))}
+        </dl>
+
+        {query.error && <Alert>{errorText(query.error)}</Alert>}
+
+        <FormActions>
+          <Button variant="secondary" onClick={onClose}>
+            {commonT("close")}
+          </Button>
+          <ButtonLink variant="secondary" href={`/dealers/${data.id}`}>
+            {commonT("open")}
+          </ButtonLink>
+          {permissions.includes("payments.view") && (
+            <ButtonLink variant="secondary" href={`/payments/dues/${data.id}`}>
+              {duesT("account")}
+            </ButtonLink>
+          )}
+          {editable && <Button onClick={() => onEdit(data)}>{commonT("edit")}</Button>}
+        </FormActions>
+      </div>
+    </Modal>
+  );
+}
+
+function DealerEditModal({ dealer, onClose }: { dealer: Dealer; onClose: () => void }) {
+  const titleId = useId();
+  const query = dealersApi.useOne(dealer.id);
+  const places = usePlaces();
+  const dialog = useMemo(() => ({ titleId, close: onClose }), [titleId, onClose]);
+
+  return (
+    <Modal title={dealer.name} size="xl" onClose={onClose}>
+      <FormDialogContext value={dialog}>
+        <QueryState query={query}>
+          {(detail) => (
+            <QueryState query={places}>
+              {(list) => <DealerForm key={detail.id} dealer={detail} places={list} />}
+            </QueryState>
+          )}
+        </QueryState>
+      </FormDialogContext>
+    </Modal>
   );
 }

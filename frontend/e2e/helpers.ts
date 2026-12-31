@@ -123,7 +123,7 @@ export async function newItem(
     await save(page, `/inventory/adjustments/${adjustment.id}/submit`);
     await save(page, `/inventory/adjustments/${adjustment.id}/approve`);
   }
-  return { id: id as string, unitId: unitId as string, label: `${name} (${sku})` };
+  return { id: id as string, name, unitId: unitId as string, label: `${name} (${sku})` };
 }
 
 /** An approved order of one item, ready for goods to arrive. */

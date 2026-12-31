@@ -1,6 +1,5 @@
 "use client";
 
-import { Eye, Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useMemo, useState } from "react";
 import { ActiveBadge } from "@/components/shared/active-badge";
@@ -11,6 +10,7 @@ import { ListActions } from "@/components/shared/list-actions";
 import { ListPanel } from "@/components/shared/list-panel";
 import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
+import { DeleteRecordModal, RowActions } from "@/components/shared/row-actions";
 import { StatusSortFilters } from "@/components/shared/status-sort-filters";
 import { TwoLines } from "@/components/shared/two-lines";
 import { Alert } from "@/components/ui/alert";
@@ -27,10 +27,6 @@ import { itemTypes, type Product, productsApi } from "./api";
 import { ProductForm } from "./product-page";
 
 const filters = ["search", "status", "type", "categoryId", "brandId"];
-const iconButtonBase =
-  "inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface transition-colors disabled:opacity-60 lg:size-9";
-const iconButtonClass = `${iconButtonBase} text-text hover:bg-surface-hover`;
-const dangerIconButtonClass = `${iconButtonBase} text-danger hover:bg-danger-soft`;
 
 export function ProductsPage() {
   const t = useTranslations("Products");
@@ -39,8 +35,6 @@ export function ProductsPage() {
   const listT = useTranslations("List");
   const tableT = useTranslations("Table");
   const usersT = useTranslations("Users");
-  const commonT = useTranslations("Common");
-  const errorText = useApiErrorText();
   const format = useFormatters();
   const { permissions } = useSession();
   const editable = permissions.includes("products.create");
@@ -108,39 +102,12 @@ export function ProductsPage() {
       header: usersT("actions"),
       align: "end",
       cell: (row) => (
-        <div className="inline-flex items-center justify-end gap-1.5">
-          <button
-            type="button"
-            className={iconButtonClass}
-            aria-label={commonT("viewRecord", { name: row.name })}
-            title={commonT("view")}
-            onClick={() => setViewing(row)}
-          >
-            <Eye aria-hidden className="size-4" />
-          </button>
-          {editable && (
-            <>
-              <button
-                type="button"
-                className={iconButtonClass}
-                aria-label={commonT("editRecord", { name: row.name })}
-                title={commonT("edit")}
-                onClick={() => setEditing(row)}
-              >
-                <Pencil aria-hidden className="size-4" />
-              </button>
-              <button
-                type="button"
-                className={dangerIconButtonClass}
-                aria-label={commonT("deleteRecord", { name: row.name })}
-                title={commonT("delete")}
-                onClick={() => openDelete(row)}
-              >
-                <Trash2 aria-hidden className="size-4" />
-              </button>
-            </>
-          )}
-        </div>
+        <RowActions
+          name={row.name}
+          onView={() => setViewing(row)}
+          onEdit={editable ? () => setEditing(row) : undefined}
+          onDelete={editable ? () => openDelete(row) : undefined}
+        />
       ),
     },
   ];
@@ -237,24 +204,12 @@ export function ProductsPage() {
       )}
 
       {deleting && (
-        <Modal title={commonT("deleteTitle", { name: deleting.name })} onClose={closeDelete}>
-          <div className="space-y-4">
-            <p className="text-sm">{commonT("deleteText")}</p>
-            {remove.error && <Alert>{errorText(remove.error)}</Alert>}
-            <FormActions>
-              <Button variant="secondary" onClick={closeDelete}>
-                {commonT("cancel")}
-              </Button>
-              <Button
-                variant="danger"
-                disabled={remove.isPending}
-                onClick={() => remove.mutate(deleting.id, { onSuccess: closeDelete })}
-              >
-                {commonT("delete")}
-              </Button>
-            </FormActions>
-          </div>
-        </Modal>
+        <DeleteRecordModal
+          name={deleting.name}
+          remove={remove}
+          onClose={closeDelete}
+          onConfirm={() => remove.mutate(deleting.id, { onSuccess: closeDelete })}
+        />
       )}
     </>
   );

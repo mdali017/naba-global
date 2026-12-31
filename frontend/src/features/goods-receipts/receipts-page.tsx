@@ -71,6 +71,11 @@ export function ReceiptsPage() {
         statuses={["DRAFT", "POSTED", "REVERSED", "CANCELLED"]}
         columns={columns}
         hrefOf={(row) => `/goods-receipts/${row.id}`}
+        editHrefOf={(row) =>
+          row.status === "DRAFT" && permissions.includes("goodsReceipts.create")
+            ? `/goods-receipts/${row.id}/edit`
+            : null
+        }
         filterNames={["supplierId"]}
         filters={
           <SupplierFilter

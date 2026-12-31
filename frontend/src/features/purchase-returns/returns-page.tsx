@@ -18,7 +18,8 @@ export function ReturnsPage() {
   const navT = useTranslations("Nav");
   const usersT = useTranslations("Users");
   const format = useFormatters();
-  const seesCost = useSession().permissions.includes("cost.view");
+  const { permissions } = useSession();
+  const seesCost = permissions.includes("cost.view");
   const list = useListParams();
 
   const columns: Column<PurchaseReturn>[] = [
@@ -58,6 +59,11 @@ export function ReturnsPage() {
         statuses={["DRAFT", "POSTED", "REVERSED", "CANCELLED"]}
         columns={columns}
         hrefOf={(row) => `/goods-receipts/returns/${row.id}`}
+        editHrefOf={(row) =>
+          row.status === "DRAFT" && permissions.includes("goodsReceipts.create")
+            ? `/goods-receipts/returns/${row.id}/edit`
+            : null
+        }
       />
     </>
   );

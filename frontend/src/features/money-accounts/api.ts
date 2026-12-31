@@ -8,10 +8,11 @@ export type MoneyAccountInput = { name: string; kind: MoneyKind; isActive: boole
 export type MoneyAccount = MoneyAccountInput & { id: string; code: string; isBuiltIn: boolean };
 
 /** Cash boxes, bank accounts and mobile wallets. */
-export const useMoneyAccounts = () =>
+export const useMoneyAccounts = (enabled = true) =>
   useQuery({
     queryKey: ["money-accounts"],
     queryFn: () => api<MoneyAccount[]>("/money-accounts"),
+    enabled,
   });
 
 export function useSaveMoneyAccount(id?: string) {

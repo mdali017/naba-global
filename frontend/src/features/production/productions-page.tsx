@@ -77,6 +77,11 @@ export function ProductionsPage() {
         statuses={["DRAFT", "PENDING", "POSTED", "REVERSED", "CANCELLED"]}
         columns={columns}
         hrefOf={(row) => `/production/${row.id}`}
+        editHrefOf={(row) =>
+          row.status === "DRAFT" && permissions.includes("production.create")
+            ? `/production/${row.id}/edit`
+            : null
+        }
       />
     </>
   );

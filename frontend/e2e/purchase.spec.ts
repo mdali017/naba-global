@@ -19,7 +19,7 @@ test.describe("company admin", () => {
     await page.goto("/purchase-orders/new");
     await page.getByLabel("Supplier").selectOption({ label: `${supplier} (${code})` });
     const line = page.getByRole("main");
-    await line.getByLabel("Item", { exact: true }).selectOption({ label: item.label });
+    await line.getByLabel("Item", { exact: true }).selectOption({ value: item.id });
     await line.getByLabel("Quantity").fill("100");
     await line.getByLabel("Unit price").fill("২০");
     await line.getByLabel("VAT %").fill("15");

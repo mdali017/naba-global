@@ -80,6 +80,11 @@ export function PaymentsPage() {
         statuses={["DRAFT", "POSTED", "REVERSED", "CANCELLED"]}
         columns={columns}
         hrefOf={(row) => `/supplier-payments/${row.id}`}
+        editHrefOf={(row) =>
+          row.status === "DRAFT" && permissions.includes("supplierPayments.create")
+            ? `/supplier-payments/${row.id}/edit`
+            : null
+        }
         filterNames={["supplierId", "method"]}
         filters={
           <>

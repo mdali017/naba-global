@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { DocumentStatus } from "@/components/shared/document-status-badge";
 import type { CreditMode } from "@/features/dealers/api";
+import type { PaymentMethod } from "@/features/money-accounts/payment-methods";
 import { api } from "@/lib/api-client";
 import { documentApi } from "@/lib/document-api";
 import type { AmountText } from "@/lib/formatters";
@@ -19,12 +20,18 @@ export const orderStatuses = [
 ] as const satisfies DocumentStatus[];
 export type OrderStatus = (typeof orderStatuses)[number];
 
+export const orderSimpleStatuses = ["PROCESSING", "COMPLETE", "CANCELLED"] as const;
+export type OrderDisplayStatus = (typeof orderSimpleStatuses)[number];
+
 export type Order = {
   id: string;
   number: string;
   date: string;
   deliveryDate: string | null;
   status: OrderStatus;
+  displayStatus: OrderDisplayStatus;
+  paidAmount: AmountText;
+  dueAmount: AmountText;
   dealer: Dealer;
   salesExecutive: Named | null;
   total: AmountText;
@@ -85,7 +92,24 @@ export type OrderDetail = Order &
     lines: OrderLine[];
     deliveries: { id: string; number: string; date: string; status: DocumentStatus }[];
     invoices: { id: string; number: string; date: string; total: AmountText }[];
+    payments: {
+      id: string;
+      number: string;
+      date: string;
+      amount: AmountText;
+      status: DocumentStatus;
+      method: PaymentMethod;
+    }[];
   };
+
+export type OrderPaymentInput = {
+  amount: string;
+  method: PaymentMethod;
+  accountId: string;
+  reference: string | null;
+  chequeDate: string | null;
+  bankName: string | null;
+};
 
 export type OrderInput = {
   dealerId: string;
@@ -98,6 +122,7 @@ export type OrderInput = {
   discount: string;
   transportCharge: string;
   note: string | null;
+  payment?: OrderPaymentInput;
   lines: {
     itemId: string;
     unitId: string;

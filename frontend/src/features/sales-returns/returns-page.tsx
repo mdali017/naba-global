@@ -6,6 +6,7 @@ import { DocumentStatusBadge } from "@/components/shared/document-status-badge";
 import { PageHeader } from "@/components/shared/page-header";
 import { TwoLines } from "@/components/shared/two-lines";
 import { DealerFilter } from "@/features/dealers/dealer-select";
+import { useSession } from "@/lib/session-context";
 import { useFormatters } from "@/lib/use-formatters";
 import { useListParams } from "@/lib/use-list-params";
 import { salesReturnsApi } from "./api";
@@ -18,6 +19,7 @@ export function ReturnsPage() {
   const navT = useTranslations("Nav");
   const usersT = useTranslations("Users");
   const format = useFormatters();
+  const { permissions } = useSession();
   const list = useListParams();
   const [params, change] = list;
 
@@ -58,6 +60,11 @@ export function ReturnsPage() {
           },
         ]}
         hrefOf={(row) => `/returns/${row.id}`}
+        editHrefOf={(row) =>
+          row.status === "DRAFT" && permissions.includes("returns.create")
+            ? `/returns/${row.id}/edit`
+            : null
+        }
         filterNames={["dealerId"]}
         filters={
           <DealerFilter

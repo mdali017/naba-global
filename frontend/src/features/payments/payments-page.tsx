@@ -92,6 +92,11 @@ export function PaymentsPage() {
           },
         ]}
         hrefOf={(row) => `/payments/${row.id}`}
+        editHrefOf={(row) =>
+          row.status === "CLAIMED" && permissions.includes("payments.create")
+            ? `/payments/${row.id}/edit`
+            : null
+        }
         filterNames={["dealerId", "method"]}
         filters={
           <>

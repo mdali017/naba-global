@@ -4,7 +4,12 @@ import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 
-const sizes = { md: "max-w-lg", xl: "max-w-4xl" };
+const sizes = {
+  md: "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg rounded-xl bg-surface",
+  xl: "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-4xl rounded-xl bg-surface",
+  "2xl":
+    "m-0 h-dvh max-h-none w-screen max-w-none bg-background sm:m-auto sm:h-auto sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100vw-3rem)] sm:max-w-6xl sm:rounded-xl",
+};
 type ModalProps = {
   title: string;
   size?: keyof typeof sizes;
@@ -20,13 +25,18 @@ export function Modal({ title, size = "md", onClose, children }: ModalProps) {
   const t = useTranslations("Common");
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const mounted = useRef(false);
 
   // A layout effect, so closing runs while the dialog is still in the page and focus
   // returns to the button that opened it.
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    dialog?.showModal();
-    return () => dialog?.close();
+    mounted.current = true;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => {
+      mounted.current = false;
+      if (dialog?.open) dialog.close();
+    };
   }, []);
 
   return (
@@ -34,10 +44,16 @@ export function Modal({ title, size = "md", onClose, children }: ModalProps) {
       ref={dialogRef}
       aria-labelledby={titleId}
       // React runs effects twice in development, so the event can arrive after reopening.
-      onClose={() => !dialogRef.current?.open && onClose()}
-      className={`modal m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] ${sizes[size]} overflow-y-auto rounded-xl border border-border bg-surface px-4 pb-4 text-text sm:px-6 sm:pb-6`}
+      onClose={() => mounted.current && dialogRef.current?.open === false && onClose()}
+      className={`modal ${sizes[size]} overflow-y-auto border border-border px-4 pb-4 text-text sm:px-6 sm:pb-6`}
     >
-      <div className="sticky top-0 z-10 -mx-4 mb-2 flex items-start justify-between gap-2 bg-surface pt-3 pr-2 pl-4 sm:-mx-6 sm:pt-4 sm:pr-3 sm:pl-6">
+      <div
+        className={`sticky top-0 z-10 -mx-4 flex items-center justify-between gap-2 bg-surface pr-2 pl-4 sm:-mx-6 sm:pr-3 sm:pl-6 ${
+          size === "2xl"
+            ? "mb-4 border-b border-border py-2 sm:mb-6"
+            : "mb-2 items-start pt-3 sm:pt-4"
+        }`}
+      >
         <h2 id={titleId} className="min-w-0 py-2 text-lg font-semibold wrap-anywhere">
           {title}
         </h2>

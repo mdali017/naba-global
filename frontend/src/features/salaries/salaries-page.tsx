@@ -79,6 +79,11 @@ export function SalariesPage() {
           },
         ]}
         hrefOf={(row) => `/salary-payments/${row.id}`}
+        editHrefOf={(row) =>
+          row.status === "DRAFT" && permissions.includes("salaryPayments.create")
+            ? `/salary-payments/${row.id}/edit`
+            : null
+        }
         filterNames={["employeeId", "month"]}
         filters={
           <>

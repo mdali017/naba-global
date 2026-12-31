@@ -15,18 +15,18 @@ test.describe("company admin", () => {
     const dealer = await newDealer(page);
 
     await page.goto("/orders/new");
-    await page.getByLabel("Dealer", { exact: true }).selectOption({ label: dealer.label });
+    await page.getByLabel("Dealer", { exact: true }).selectOption({ label: dealer.name });
     const line = page.getByRole("group", { name: "Item 1" });
-    await line.getByLabel("Item", { exact: true }).selectOption({ label: item.label });
+    await line.getByLabel("Product", { exact: true }).selectOption({ value: item.id });
+    await expect(line.getByLabel("Unit price")).toHaveValue("100");
     await line.getByLabel("Quantity").fill("১০০");
     // Price, stock and credit come from the server while the order is written.
     await expect(line.getByText("List price: ৳100.00")).toBeVisible();
     await expect(line.getByText("Free in stock: 150")).toBeVisible();
     await expect(page.getByText("৳10,000.00").first()).toBeVisible();
-    await expect(page.getByText("This order fits the credit rules.")).toBeVisible();
-    await page.getByText("This order fits the credit rules.").scrollIntoViewIfNeeded();
     await proof(page, "sales/01-new-order");
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("button", { name: "Create order" }).click();
+    await expect(page.getByText("This order fits the credit rules.")).toBeVisible();
     await act(page, "Send for approval");
     await expect(page.getByText("Waiting for approval")).toBeVisible();
     await expect(page.getByRole("dialog")).toBeHidden();
@@ -72,13 +72,14 @@ test.describe("company admin", () => {
     await salesOrder(page, dealer.id, { item, quantity: "30" });
 
     await page.goto(`/orders/new?dealer=${dealer.id}`);
-    await page.getByLabel("Item", { exact: true }).selectOption({ label: item.label });
+    await page.getByLabel("Product", { exact: true }).selectOption({ value: item.id });
     await page.getByLabel("Quantity").fill("40");
+    await expect(page.getByText("৳40,000.00").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Credit check" })).toHaveCount(0);
+    await proof(page, "sales/07-above-the-limit");
+    await page.getByRole("button", { name: "Create order" }).click();
     await expect(page.getByText("৳1,10,000.00")).toBeVisible();
     await expect(page.getByRole("alert").getByText("This is above the credit limit.")).toBeVisible();
-    await page.getByRole("heading", { name: "Credit check" }).scrollIntoViewIfNeeded();
-    await proof(page, "sales/07-above-the-limit");
-    await page.getByRole("button", { name: "Save" }).click();
     await act(page, "Send for approval");
     await expect(page.getByText("Waiting for approval")).toBeVisible();
     await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
@@ -92,6 +93,138 @@ test.describe("company admin", () => {
     await expect(page.getByText("Pays on Sunday")).toBeVisible();
     await page.goto("/audit-log?area=order");
     await expect(rowOf(page, "Approved an order against the credit rules").first()).toBeVisible();
+  });
+
+  test("records a cash advance from the New order summary and updates due", async ({ page }) => {
+    const item = await goods(page, "Advance Coat", "500", "20");
+    const dealer = await newDealer(page);
+
+    await page.goto("/orders/new");
+    await page.getByLabel("Dealer", { exact: true }).selectOption({ label: dealer.name });
+    await page.getByLabel("Product", { exact: true }).selectOption({ value: item.id });
+    await page.getByLabel("Quantity").fill("4");
+    await expect(page.getByText("৳2,000.00").first()).toBeVisible();
+    await page.getByLabel("Advance / Paid now").fill("750");
+    await expect(page.getByText("− ৳750.00")).toBeVisible();
+    await expect(page.getByText("৳1,250.00")).toBeVisible();
+    await page.getByRole("button", { name: "Create order" }).click();
+    await expect(page.getByText("Processing", { exact: true })).toBeVisible();
+    await expect(rowOf(page, "Posted")).toContainText("৳750.00");
+
+    // Order invoice and money receipt PDFs are downloadable immediately after saving.
+    await page.getByRole("main").getByRole("button", { name: "Print" }).click();
+    const printDialog = page.getByRole("dialog");
+    await expect(printDialog.getByRole("group", { name: "Order invoice" })).toBeVisible();
+    await expect(printDialog.getByRole("group", { name: /Payment invoice/ })).toBeVisible();
+    const pdfWait = page.waitForResponse((response) => response.url().includes("/orders/") && response.url().includes("/pdf?"));
+    await printDialog.getByRole("group", { name: "Order invoice" }).getByRole("button", { name: "English" }).click();
+    const pdf = await pdfWait;
+    expect(pdf.headers()["content-type"]).toBe("application/pdf");
+    await expect(printDialog).toBeHidden();
+
+    await page.goto("/payments");
+    await expect(rowOf(page, dealer.name)).toContainText("৳750.00");
+    await expect(rowOf(page, dealer.name)).toContainText("Posted");
+  });
+
+  test("adds a new walk-in dealer right from the New order modal", async ({ page }) => {
+    const item = await goods(page, "Quick Paint", "300", "10");
+    const walkInName = `Walk In ${randomUUID().slice(0, 6)}`;
+
+    await page.goto("/orders");
+    await expect(page.getByLabel("Status").locator("option")).toHaveText([
+      "All",
+      "Processing",
+      "Complete",
+      "Cancel",
+    ]);
+    await page.getByRole("main").getByRole("button", { name: "New order" }).click();
+    const orderDialog = page.getByRole("dialog", { name: "New order" });
+    await orderDialog.getByLabel("Product", { exact: true }).selectOption({ value: item.id });
+    await orderDialog.getByLabel("Quantity").fill("2");
+    // Required Dealer is missing, so both submit buttons stay disabled.
+    await expect(orderDialog.getByRole("button", { name: "Create order" })).toBeDisabled();
+    await expect(orderDialog.getByRole("button", { name: "Create & invoice" })).toBeDisabled();
+
+    await orderDialog.getByRole("button", { name: "Quick add dealer" }).click();
+    const dealerDialog = page.getByRole("dialog", { name: "Quick add dealer" });
+    await dealerDialog.getByLabel("Business name").fill(walkInName);
+    await dealerDialog.getByLabel("Mobile").fill("01711223344");
+    await dealerDialog.getByLabel("Delivery address").fill("Mirpur 10, Dhaka");
+    await dealerDialog.getByRole("button", { name: "Save" }).click();
+    await expect(dealerDialog).toBeHidden();
+
+    // Order form stays open with product kept, new dealer selected, and address filled.
+    await expect(orderDialog).toBeVisible();
+    await expect(page).toHaveURL("/orders");
+    await expect(orderDialog.getByLabel("Dealer", { exact: true }).locator("option:checked")).toHaveText(walkInName);
+    await expect(orderDialog.getByLabel("Delivery address")).toHaveValue("Mirpur 10, Dhaka");
+    await expect(orderDialog.getByText("৳600.00").first()).toBeVisible();
+    const pdfWait = page.waitForResponse((response) => response.url().includes("/orders/") && response.url().includes("/pdf?"));
+    await orderDialog.getByRole("button", { name: "Create & invoice" }).click();
+    const pdf = await pdfWait;
+    expect(pdf.headers()["content-type"]).toBe("application/pdf");
+    const previewDialog = page.getByRole("dialog", { name: /^Order invoice — SO-/ });
+    await expect(previewDialog.locator("iframe")).toBeVisible();
+    const downloadWait = page.waitForEvent("download");
+    await previewDialog.getByRole("button", { name: "Download PDF" }).click();
+    await downloadWait;
+    await previewDialog.getByRole("button", { name: "Close" }).first().click();
+    await expect(previewDialog).toBeHidden();
+    await expect(page).toHaveURL("/orders");
+    await expect(rowOf(page, walkInName)).toContainText("Processing");
+    await expect(rowOf(page, walkInName)).toContainText("৳600.00");
+
+    // View, Edit, Payment, and Delete all work in modals right on /orders.
+    const row = rowOf(page, walkInName);
+    await row.getByRole("button", { name: /^View SO-/ }).click();
+    const viewDialog = page.getByRole("dialog");
+    await expect(viewDialog.getByText(walkInName)).toBeVisible();
+    await viewDialog.getByRole("button", { name: "Close" }).first().click();
+
+    await row.getByRole("button", { name: /^Payment for SO-/ }).click();
+    const payDialog = page.getByRole("dialog", { name: /^Payment for SO-/ });
+    await payDialog.getByLabel("Amount", { exact: true }).fill("200");
+    // Due updates immediately on typing inside the Payment modal.
+    await expect(payDialog.getByText("৳400.00").first()).toBeVisible();
+    await expect(payDialog.getByText("৳200.00").first()).toBeVisible();
+    const payPdfWait = page.waitForResponse((response) => response.url().includes("/payments/") && response.url().includes("/pdf?"));
+    await payDialog.getByRole("button", { name: "Save & invoice" }).click();
+    expect((await payPdfWait).headers()["content-type"]).toBe("application/pdf");
+    const payPreview = page.getByRole("dialog", { name: /^Payment invoice — / });
+    await expect(payPreview.locator("iframe")).toBeVisible();
+    const payDownloadWait = page.waitForEvent("download");
+    await payPreview.getByRole("button", { name: "Download PDF" }).click();
+    await payDownloadWait;
+    await payPreview.getByRole("button", { name: "Close" }).first().click();
+    await expect(payPreview).toBeHidden();
+
+    await row.getByRole("button", { name: /^View SO-/ }).click();
+    await expect(page.getByRole("dialog").getByText("৳400.00")).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).first().click();
+
+    // Edit modal shows already-paid payment as locked, subtracts it from total, and previews invoice PDF.
+    await row.getByRole("button", { name: /^Edit SO-/ }).click();
+    const editDialog = page.getByRole("dialog", { name: /^Edit SO-/ });
+    await expect(editDialog.getByText("Already paid amounts cannot be changed here.")).toBeVisible();
+    await expect(editDialog.getByText("− ৳200.00")).toBeVisible();
+    await expect(editDialog.getByText("৳400.00")).toBeVisible();
+    const receiptPdfWait = page.waitForResponse((response) => response.url().includes("/payments/") && response.url().includes("/pdf?"));
+    await editDialog.getByRole("button", { name: "Invoice PDF" }).click();
+    expect((await receiptPdfWait).headers()["content-type"]).toBe("application/pdf");
+    const receiptPreview = page.getByRole("dialog", { name: /^Payment invoice — / });
+    await expect(receiptPreview.locator("iframe")).toBeVisible();
+    const receiptDownloadWait = page.waitForEvent("download");
+    await receiptPreview.getByRole("button", { name: "Download PDF" }).click();
+    await receiptDownloadWait;
+    await receiptPreview.getByRole("button", { name: "Close" }).first().click();
+    await editDialog.getByRole("button", { name: "Cancel" }).click();
+
+    await row.getByRole("button", { name: /^Delete SO-/ }).click();
+    const delDialog = page.getByRole("dialog", { name: /^Delete order SO-/ });
+    await delDialog.getByLabel("Reason").fill("Duplicate test");
+    await delDialog.getByRole("button", { name: "Delete" }).click();
+    await expect(rowOf(page, walkInName)).toContainText("Cancel");
   });
 
   test("does not promise the same goods twice", async ({ page }) => {
@@ -178,12 +311,12 @@ test.describe("sales executive", () => {
 
     await page.goto("/orders/new");
     const dealers = page.getByLabel("Dealer", { exact: true });
-    await dealers.selectOption({ label: mine.label });
-    await expect(dealers.getByRole("option", { name: other.label })).toHaveCount(0);
-    await page.getByLabel("Item", { exact: true }).selectOption({ label: item.label });
+    await dealers.selectOption({ label: mine.name });
+    await expect(dealers.getByRole("option", { name: other.name })).toHaveCount(0);
+    await page.getByLabel("Product", { exact: true }).selectOption({ value: item.id });
     await page.getByLabel("Quantity").fill("5");
     await expect(page.getByText("৳500.00").first()).toBeVisible();
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("button", { name: "Create order" }).click();
     await act(page, "Send for approval");
     await expect(page.getByText("Waiting for approval")).toBeVisible();
     await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);

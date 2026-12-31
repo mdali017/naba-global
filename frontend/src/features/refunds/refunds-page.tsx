@@ -72,6 +72,11 @@ export function RefundsPage() {
           },
         ]}
         hrefOf={(row) => `/payments/refunds/${row.id}`}
+        editHrefOf={(row) =>
+          row.status === "DRAFT" && permissions.includes("payments.post")
+            ? `/payments/refunds/${row.id}/edit`
+            : null
+        }
         filterNames={["dealerId"]}
         filters={
           <DealerFilter
