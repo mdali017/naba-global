@@ -5,9 +5,10 @@ import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Suspense, useState } from "react";
+import { Fragment, Suspense, useState } from "react";
 import { useSession } from "@/lib/session-context";
 import {
+  inventoryLink,
   isActivePath,
   type NavLabel,
   platformLinks,
@@ -49,6 +50,8 @@ function SidebarNavContent({ collapsed = false, onExpand, onNavigate }: SidebarN
   const [chosen, setChosen] = useState<{ on: string; group?: NavLabel }>();
 
   const topLinks = platform ? platformLinks : visibleTopLinks(permissions);
+  const showInventoryAfterSales =
+    !platform && (!inventoryLink.permission || permissions.includes(inventoryLink.permission));
   const groups = visibleNavGroups(permissions).map((group) => ({
     ...group,
     active: group.links.some((link) => isActivePath(pathname, link.href, typeParam)),
@@ -86,61 +89,91 @@ function SidebarNavContent({ collapsed = false, onExpand, onNavigate }: SidebarN
         {groups.map(({ active, ...group }) => {
           const open = !collapsed && openGroup === group.label;
           const Icon = group.icon;
+          const inventoryActive =
+            showInventoryAfterSales &&
+            group.label === "sales" &&
+            isActivePath(pathname, inventoryLink.href, typeParam);
+          const InventoryIcon = inventoryLink.icon;
 
           return (
-            <li key={group.label}>
-              <button
-                type="button"
-                aria-expanded={open}
-                title={collapsed ? t(group.label) : undefined}
-                onClick={() => {
-                  setChosen({ on: currentKey, group: open ? undefined : group.label });
-                  if (collapsed) onExpand?.();
-                }}
-                className={clsx(
-                  rowClass,
-                  active ? "text-sidebar-text" : "text-sidebar-muted",
-                  collapsed && "justify-center",
-                )}
-              >
-                {active && !open && <ActiveMarker />}
-                <Icon aria-hidden className="size-5 shrink-0" />
-                <span className={collapsed ? "sr-only" : "flex-1"}>{t(group.label)}</span>
-                {!collapsed && (
-                  <ChevronDown
-                    aria-hidden
-                    className={clsx("size-4 transition-transform", open && "rotate-180")}
-                  />
-                )}
-              </button>
+            <Fragment key={group.label}>
+              <li>
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  title={collapsed ? t(group.label) : undefined}
+                  onClick={() => {
+                    setChosen({ on: currentKey, group: open ? undefined : group.label });
+                    if (collapsed) onExpand?.();
+                  }}
+                  className={clsx(
+                    rowClass,
+                    active ? "text-sidebar-text" : "text-sidebar-muted",
+                    collapsed && "justify-center",
+                  )}
+                >
+                  {active && !open && <ActiveMarker />}
+                  <Icon aria-hidden className="size-5 shrink-0" />
+                  <span className={collapsed ? "sr-only" : "flex-1"}>{t(group.label)}</span>
+                  {!collapsed && (
+                    <ChevronDown
+                      aria-hidden
+                      className={clsx("size-4 transition-transform", open && "rotate-180")}
+                    />
+                  )}
+                </button>
 
-              {open && (
-                <ul className="mt-1 mb-2 space-y-0.5">
-                  {group.links.map((link) => {
-                    const current = isActivePath(pathname, link.href, typeParam);
-                    return (
-                      <li key={link.href}>
-                        <Link
-                          href={link.href}
-                          onClick={onNavigate}
-                          aria-current={current ? "page" : undefined}
-                          className={clsx(
-                            rowClass,
-                            "pl-11",
-                            current
-                              ? "bg-sidebar-hover font-medium text-sidebar-text"
-                              : "text-sidebar-muted",
-                          )}
-                        >
-                          {current && <ActiveMarker />}
-                          {t(link.title ?? link.label)}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
+                {open && (
+                  <ul className="mt-1 mb-2 space-y-0.5">
+                    {group.links.map((link) => {
+                      const current = isActivePath(pathname, link.href, typeParam);
+                      return (
+                        <li key={link.href}>
+                          <Link
+                            href={link.href}
+                            onClick={onNavigate}
+                            aria-current={current ? "page" : undefined}
+                            className={clsx(
+                              rowClass,
+                              "pl-11",
+                              current
+                                ? "bg-sidebar-hover font-medium text-sidebar-text"
+                                : "text-sidebar-muted",
+                            )}
+                          >
+                            {current && <ActiveMarker />}
+                            {t(link.title ?? link.label)}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </li>
+              {showInventoryAfterSales && group.label === "sales" && (
+                <li>
+                  <Link
+                    href={inventoryLink.href}
+                    onClick={onNavigate}
+                    aria-current={inventoryActive ? "page" : undefined}
+                    title={collapsed ? t(inventoryLink.label) : undefined}
+                    className={clsx(
+                      rowClass,
+                      inventoryActive
+                        ? "bg-sidebar-hover text-sidebar-text"
+                        : "text-sidebar-muted",
+                      collapsed && "justify-center",
+                    )}
+                  >
+                    {inventoryActive && <ActiveMarker />}
+                    <InventoryIcon aria-hidden className="size-5 shrink-0" />
+                    <span className={collapsed ? "sr-only" : undefined}>
+                      {t(inventoryLink.label)}
+                    </span>
+                  </Link>
+                </li>
               )}
-            </li>
+            </Fragment>
           );
         })}
       </ul>

@@ -93,6 +93,102 @@ describe("opening stock", () => {
     const noStore = await f.store.upload("post", "/inventory/import", file);
     expect(noStore.status).toBe(403);
   });
+
+  it("sets stock directly via /inventory/set-stock and computes summary KPIs", async () => {
+    const item = await f.item("FINISHED_GOOD");
+    await prisma.item.update({ where: { id: item.id }, data: { defaultCost: "50", minStock: "10" } });
+
+    expect(
+      (await f.store.post("/inventory/set-stock", { id: randomUUID(), itemId: item.id, quantity: "25" })).status,
+    ).toBe(403);
+
+    const first = await f.ok(
+      f.admin.post("/inventory/set-stock", {
+        id: randomUUID(),
+        itemId: item.id,
+        quantity: "25",
+        reason: "Initial count",
+      }) as never,
+    );
+    expect(first.changed).toBe(true);
+    expect(await f.stockOf(item.id)).toEqual(["25.0000", "1250.00"]);
+
+    const same = await f.ok(
+      f.admin.post("/inventory/set-stock", { id: randomUUID(), itemId: item.id, quantity: "25" }) as never,
+    );
+    expect(same).toEqual({ id: null, number: null, changed: false });
+
+    const second = await f.ok(
+      f.admin.post("/inventory/set-stock", { id: randomUUID(), itemId: item.id, quantity: "8" }) as never,
+    );
+    expect(second.changed).toBe(true);
+    expect(await f.stockOf(item.id)).toEqual(["8.0000", "400.00"]);
+
+    const summary = await f.ok(f.admin.get("/inventory/summary?type=FINISHED_GOOD") as never);
+    expect(summary.totalProducts).toBeGreaterThanOrEqual(1);
+    expect(summary.lowStockCount).toBeGreaterThanOrEqual(1);
+    expect(summary.totalValue).toBeDefined();
+
+    const storeSummary = await f.ok(f.store.get("/inventory/summary") as never);
+    expect(storeSummary.totalValue).toBeUndefined();
+  });
+
+  it("reports processingOrders count and quantity only for PROCESSING orders", async () => {
+    const item = await f.item("FINISHED_GOOD");
+    const dealer = await prisma.dealer.create({
+      data: {
+        companyId: f.companyId,
+        code: "D-INV-TEST",
+        name: "Inv Test Dealer",
+        creditMode: "UNLIMITED",
+        creditDays: 30,
+      },
+    });
+    const unit = await prisma.item.findUniqueOrThrow({
+      where: { companyId_id: { companyId: f.companyId, id: item.id } },
+      select: { unitId: true },
+    });
+    const order = await prisma.salesOrder.create({
+      data: {
+        companyId: f.companyId,
+        number: "SO-INV-1",
+        dealerId: dealer.id,
+        date: new Date(`${today()}T00:00:00Z`),
+        paymentDays: 0,
+        status: "DRAFT",
+        grossAmount: "600",
+        discountAmount: "0",
+        netAmount: "600",
+        taxAmount: "0",
+        total: "600",
+        createdBy: (await prisma.user.findFirstOrThrow({ where: { memberships: { some: { companyId: f.companyId } } } })).id,
+        lines: {
+          create: {
+            position: 1,
+            itemId: item.id,
+            unitId: unit.unitId,
+            factor: "1",
+            quantity: "12",
+            listPrice: "50",
+            unitPrice: "50",
+            grossAmount: "600",
+            discountAmount: "0",
+            netAmount: "600",
+            taxRate: "0",
+            taxAmount: "0",
+          },
+        },
+      },
+    });
+
+    const before = await f.ok(f.admin.get(`/inventory?search=${item.sku}`) as never);
+    expect(before[0]).toMatchObject({ processingOrders: 1, processingQuantity: "12.0000" });
+
+    // Once cancelled (or completed), it is no longer counted.
+    await prisma.salesOrder.update({ where: { id: order.id }, data: { status: "CANCELLED" } });
+    const after = await f.ok(f.admin.get(`/inventory?search=${item.sku}`) as never);
+    expect(after[0]).toMatchObject({ processingOrders: 0, processingQuantity: "0.0000" });
+  });
 });
 
 describe("a stock count", () => {

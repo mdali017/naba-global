@@ -8,6 +8,7 @@ import { averageCost } from "../../services/stock.service.js";
 import type { AuthContext } from "../auth/auth.repository.js";
 import { dealerScope } from "../dealers/dealers.repository.js";
 import { getProduct, visibleTypes } from "../products/products.service.js";
+import { computeOrderDisplayStates } from "../orders/orders.service.js";
 import type { ListStockQuery, StockCardQuery } from "./inventory.schema.js";
 
 const seesCost = (auth: AuthContext) => auth.permissions.includes("cost.view");
@@ -74,6 +75,42 @@ export async function listStock(
     ORDER BY ${sorts[sort]} ${order === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`}, id
     LIMIT ${page.take} OFFSET ${page.skip}`;
 
+  const itemIds = rows.map((row) => row.id);
+  const processingByItem = new Map<string, { orderIds: Set<string>; quantity: Decimal }>();
+  if (itemIds.length > 0) {
+    const candidateOrders = await prisma.salesOrder.findMany({
+      where: {
+        companyId: auth.companyId,
+        status: { not: "CANCELLED" },
+        lines: { some: { itemId: { in: itemIds } } },
+      },
+      select: {
+        id: true,
+        number: true,
+        dealerId: true,
+        status: true,
+        total: true,
+        lines: {
+          where: { itemId: { in: itemIds } },
+          select: { itemId: true, quantity: true, factor: true },
+        },
+      },
+    });
+    const states = await computeOrderDisplayStates(prisma, auth.companyId, candidateOrders);
+    for (const order of candidateOrders) {
+      if (states.get(order.id)?.displayStatus !== "PROCESSING") continue;
+      for (const line of order.lines) {
+        const entry = processingByItem.get(line.itemId) ?? {
+          orderIds: new Set<string>(),
+          quantity: new Decimal(0),
+        };
+        entry.orderIds.add(order.id);
+        entry.quantity = entry.quantity.plus(new Decimal(line.quantity).times(line.factor));
+        processingByItem.set(line.itemId, entry);
+      }
+    }
+  }
+
   const data = rows.map(({ total, quantity, reserved, value, minStock, ...row }) => {
     const stock = {
       quantity: new Decimal(quantity),
@@ -81,6 +118,7 @@ export async function listStock(
       available: new Decimal(quantity).minus(reserved),
       value: new Decimal(value),
     };
+    const proc = processingByItem.get(row.id);
     return {
       ...row,
       minStock: quantityText(minStock),
@@ -88,6 +126,8 @@ export async function listStock(
       reserved: quantityText(stock.reserved),
       available: quantityText(stock.available),
       isLow: stock.available.lt(minStock),
+      processingOrders: proc?.orderIds.size ?? 0,
+      processingQuantity: quantityText(proc?.quantity ?? 0),
       ...(seesCost(auth) && {
         value: moneyText(stock.value),
         averageCost: costText(averageCost(stock, 0)),
@@ -95,6 +135,37 @@ export async function listStock(
     };
   });
   return { data, meta: pageMeta(query, rows[0]?.total ?? 0) };
+}
+
+/** High-level KPI summary matching the active type filter on the Inventory page. */
+export async function getStockSummary(auth: AuthContext, type?: ItemType) {
+  const types = visibleTypes(auth).filter((item) => !type || item === type);
+  const [row] = await prisma.$queryRaw<
+    {
+      totalProducts: number;
+      inStockCount: number;
+      lowStockCount: number;
+      outOfStockCount: number;
+      totalQuantity: string;
+      totalValue: string;
+    }[]
+  >`
+    SELECT count(*)::int AS "totalProducts",
+           count(*) FILTER (WHERE quantity > 0)::int AS "inStockCount",
+           count(*) FILTER (WHERE ${isLow})::int AS "lowStockCount",
+           count(*) FILTER (WHERE quantity <= 0)::int AS "outOfStockCount",
+           coalesce(sum(quantity), 0)::text AS "totalQuantity",
+           coalesce(sum(value), 0)::text AS "totalValue"
+    FROM (${stockPerItem(auth, types)}) stock`;
+  const summary = row!;
+  return {
+    totalProducts: summary.totalProducts,
+    inStockCount: summary.inStockCount,
+    lowStockCount: summary.lowStockCount,
+    outOfStockCount: summary.outOfStockCount,
+    totalQuantity: quantityText(summary.totalQuantity),
+    ...(seesCost(auth) && { totalValue: moneyText(summary.totalValue) }),
+  };
 }
 
 type CardRow = {

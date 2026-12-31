@@ -1,8 +1,8 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale } from "next-intl";
 import type { DocumentStatus } from "@/components/shared/document-status-badge";
 import type { ItemType } from "@/features/products/api";
-import { apiPage } from "@/lib/api-client";
+import { api, apiPage } from "@/lib/api-client";
 import { documentApi } from "@/lib/document-api";
 import type { AmountText } from "@/lib/formatters";
 import { pickParams } from "@/lib/use-list-params";
@@ -21,6 +21,8 @@ export type StockRow = {
   reserved: AmountText;
   available: AmountText;
   isLow: boolean;
+  processingOrders: number;
+  processingQuantity: AmountText;
   value?: AmountText;
   averageCost?: AmountText;
 };
@@ -40,6 +42,44 @@ export function useStockExportPath(params: URLSearchParams) {
   const query = new URLSearchParams(pickParams(params, stockParams));
   query.set("language", useLocale());
   return `/inventory/export?${query}`;
+}
+
+export type StockSummary = {
+  totalProducts: number;
+  inStockCount: number;
+  lowStockCount: number;
+  outOfStockCount: number;
+  totalQuantity: AmountText;
+  totalValue?: AmountText;
+};
+
+export function useStockSummary(type: string | null) {
+  const query = type ? `?type=${encodeURIComponent(type)}` : "";
+  return useQuery({
+    queryKey: ["inventory", "summary", type ?? ""],
+    queryFn: () => api<StockSummary>(`/inventory/summary${query}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export type SetStockInput = {
+  id: string;
+  itemId: string;
+  quantity: string;
+  unitCost?: string;
+  reason?: string;
+};
+
+export function useSetStock() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SetStockInput) =>
+      api<{ id: string | null; number: string | null; changed: boolean }>("/inventory/set-stock", {
+        method: "POST",
+        body,
+      }),
+    onSuccess: () => void queryClient.invalidateQueries(),
+  });
 }
 
 export type Movement = {

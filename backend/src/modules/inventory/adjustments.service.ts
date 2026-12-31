@@ -16,6 +16,7 @@ import type {
   AdjustmentInput,
   ListAdjustmentsQuery,
   NewAdjustmentInput,
+  SetStockInput,
 } from "./inventory.schema.js";
 
 const kind = "stockAdjustment";
@@ -349,4 +350,94 @@ export async function reverseAdjustment(
       reason,
     });
   });
+}
+
+/**
+ * Sets one item's stock quantity directly from the Inventory page by posting a real,
+ * balanced StockAdjustment (OPENING when starting from zero without a prior opening;
+ * COUNT otherwise). Preserves reservations, weighted average cost, journals, and audit log.
+ */
+export async function setStock(
+  auth: AuthContext,
+  { id, itemId, quantity, unitCost, reason }: SetStockInput,
+  meta: RequestMeta,
+) {
+  if (!auth.permissions.includes("inventory.create") || !auth.permissions.includes("inventory.approve")) {
+    throw new AppError(403, "FORBIDDEN", "Needs permission inventory.create and inventory.approve");
+  }
+  const { companyId, userId } = auth;
+  const target = new Decimal(quantity);
+  const existing = await prisma.stockAdjustment.findFirst({
+    where: { companyId, id },
+    select: { id: true, number: true },
+  });
+  if (existing) return { id: existing.id, number: existing.number, changed: true };
+
+  const currentBefore = (await itemStock(prisma, companyId, [itemId])).get(itemId)?.quantity ?? new Decimal(0);
+  if (target.eq(currentBefore)) {
+    return { id: null, number: null, changed: false };
+  }
+
+  const created = await createOnce(kind, auth, meta, id, async (tx, number) => {
+    await loadItems(tx, companyId, [{ itemId }]);
+    const { name: itemName, defaultCost } = await tx.item.findUniqueOrThrow({
+      where: { companyId_id: { companyId, id: itemId } },
+      select: { name: true, defaultCost: true },
+    });
+    const stock = await itemStock(tx, companyId, [itemId]);
+    const current = stock.get(itemId)?.quantity ?? new Decimal(0);
+    const priorOpening = await tx.stockMovement.findFirst({
+      where: {
+        companyId,
+        itemId,
+        kind: "opening",
+        reversalOfId: null,
+        reversedBy: null,
+      },
+      select: { id: true },
+    });
+    const useOpening = !priorOpening && current.isZero() && target.gt(0) && seesCost(auth);
+    const type: AdjustmentInput["type"] = useOpening ? "OPENING" : "COUNT";
+    const date = today();
+    const resolvedCost = useOpening ? costText(unitCost ?? defaultCost) : null;
+
+    await tx.stockAdjustment.create({
+      data: {
+        id,
+        companyId,
+        number,
+        type,
+        date: toDate(date),
+        reason,
+        status: "POSTED",
+        createdBy: userId,
+      },
+    });
+    await tx.stockAdjustmentLine.create({
+      data: {
+        companyId,
+        adjustmentId: id,
+        itemId,
+        quantity: quantityText(target),
+        systemQuantity: type === "COUNT" ? quantityText(current) : null,
+        unitCost: resolvedCost,
+      },
+    });
+    await postAdjustmentLines(tx, auth, { id, number, type, date });
+    await auditChange(tx, auth, meta, {
+      action: `${kind}.approve`,
+      targetType: kind,
+      targetId: id,
+      before: { name: number, item: itemName, quantity: quantityText(current) },
+      after: { name: number, item: itemName, type, quantity: quantityText(target) },
+      reason,
+    });
+    return {
+      item: itemName,
+      type,
+      quantity: quantityText(target),
+      previous: quantityText(current),
+    };
+  });
+  return { ...created, changed: true };
 }

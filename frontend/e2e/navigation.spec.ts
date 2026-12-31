@@ -45,7 +45,8 @@ test.describe("finding the way", () => {
     await page.getByRole("banner").getByRole("button", { name: /^Notifications/ }).click();
     await page.locator("#notices").getByRole("link", { name: "Products low on stock" }).click();
     await expect(page).toHaveURL("/inventory?low=true");
-    await expect(openGroups).toHaveText(["Factory"]);
+    await expect(openGroups).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "Inventory" })).toHaveAttribute("aria-current", "page");
   });
 
   test("a new record opens on top of its list, and says when it is saved", async ({ page }) => {

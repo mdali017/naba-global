@@ -103,12 +103,31 @@ test.describe("company admin", () => {
   });
 
   test("shows what runs low, and exports the list", async ({ page }) => {
+    const newProd = await newItem(page, "FINISHED_GOOD", "Quick Stock Paint");
+    await page.goto(`/inventory?search=${encodeURIComponent(newProd.name)}`);
+    const card = page.getByRole("listitem").filter({ hasText: newProd.name });
+    await expect(card).toContainText("Out of stock");
+    await card.getByRole("button", { name: "Edit" }).click();
+    const modal = page.getByRole("dialog", { name: /^Update stock:/ });
+    await modal.getByLabel(/^Quantity/).fill("15");
+    await expect(modal.getByText("+15")).toBeVisible();
+    await modal.getByRole("button", { name: "Save" }).click();
+    await expect(modal).toBeHidden();
+    await expect(card).toContainText("15 Piece");
+    await expect(card).toContainText("In stock");
+
+    await page.getByRole("button", { name: "Table", exact: true }).click();
+    await expect(rowOf(page, newProd.name)).toContainText("15 Piece");
+
     await page.goto("/inventory?search=SMP");
-    await expect(rowOf(page, "SMP-BKT-5L")).toBeVisible();
+    await page.getByRole("button", { name: "Table", exact: true }).click();
+    await expect(rowOf(page, "SMP-RC-5L")).toBeVisible();
+    // Only Ready products appear on Inventory; trading/packaging/raw materials stay out.
+    await expect(rowOf(page, "SMP-BKT-5L")).toHaveCount(0);
+    await expect(rowOf(page, "SMP-TG-20")).toHaveCount(0);
     await proof(page, "inventory/01-list");
     await page.getByLabel("Stock level").selectOption({ label: "Below minimum" });
-    await expect(rowOf(page, "SMP-BKT-5L")).toContainText("Below minimum");
-    await expect(rowOf(page, "SMP-TG-20")).toHaveCount(0);
+    await expect(rowOf(page, "SMP-RC-5L")).toHaveCount(0);
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export" }).click();
     expect((await download).suggestedFilename()).toBe("inventory.xlsx");

@@ -1,6 +1,7 @@
 import {
   Activity,
   ArchiveRestore,
+  Boxes,
   Building2,
   Factory,
   Landmark,
@@ -133,12 +134,22 @@ export const navGroups: NavGroup[] = [
 export const canOpen = (link: NavLink, permissions: string[]) =>
   permissions.includes(`${link.label}.view`);
 
+export const inventoryLink: TopNavLink = {
+  label: "inventory",
+  href: "/inventory",
+  icon: Boxes,
+  permission: "inventory.view",
+};
+
 export function visibleNavGroups(permissions: string[]) {
   return navGroups
     .map((group) => ({
       ...group,
       links: group.links
-        .filter((link) => canOpen(link, permissions) && link.label !== "dealers")
+        .filter(
+          (link) =>
+            canOpen(link, permissions) && link.label !== "dealers" && link.label !== "inventory",
+        )
         .map((link) =>
           group.label === "factory" && link.label === "products"
             ? { ...link, title: "allItems" as const }

@@ -67,8 +67,17 @@ export const listAdjustmentsSchema = z.object({
   order: z.enum(["asc", "desc"]).default("desc"),
 });
 
+export const setStockSchema = z.object({
+  id: newId,
+  itemId: z.uuid(),
+  quantity: quantitySchema,
+  unitCost: costSchema.optional(),
+  reason: z.string().trim().min(1).max(300).default("Stock update"),
+});
+
 export type ListStockQuery = z.infer<typeof listStockSchema>;
 export type StockCardQuery = z.infer<typeof stockCardSchema>;
 export type AdjustmentInput = z.infer<typeof adjustmentSchema>;
 export type NewAdjustmentInput = z.infer<typeof newAdjustmentSchema>;
 export type ListAdjustmentsQuery = z.infer<typeof listAdjustmentsSchema>;
+export type SetStockInput = z.infer<typeof setStockSchema>;

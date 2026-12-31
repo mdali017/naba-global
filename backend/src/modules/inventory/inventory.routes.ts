@@ -1,9 +1,11 @@
 import { type RequestHandler, Router } from "express";
 import { maxExportRows } from "../../lib/pagination.js";
 import { authenticate, currentAuth, requirePermission } from "../../middlewares/authenticate.js";
+import { validateBody } from "../../middlewares/validate-body.js";
 import { validateId } from "../../middlewares/validate-params.js";
 import { validateQuery } from "../../middlewares/validate-query.js";
 import { addAttachmentRoutes } from "../../services/attachment.service.js";
+import { requestMeta } from "../../services/audit.service.js";
 import {
   addAction,
   addDocumentRoutes,
@@ -18,11 +20,13 @@ import {
   type ListStockQuery,
   listStockSchema,
   newAdjustmentSchema,
+  type SetStockInput,
+  setStockSchema,
   type StockCardQuery,
   stockCardSchema,
 } from "./inventory.schema.js";
 import { openingStockImport, stockColumns } from "./inventory.sheet.js";
-import { getStockCard, listStock } from "./stock.service.js";
+import { getStockCard, getStockSummary, listStock } from "./stock.service.js";
 
 export const inventoryRoutes = Router();
 inventoryRoutes.use(authenticate);
@@ -33,6 +37,26 @@ const stockQuery = validateQuery(listStockSchema);
 inventoryRoutes.get("/", view, stockQuery, async (req, res) => {
   res.json(await listStock(currentAuth(req), req.query as unknown as ListStockQuery));
 });
+
+inventoryRoutes.get("/summary", view, stockQuery, async (req, res) => {
+  const { type } = req.query as unknown as ListStockQuery;
+  res.json({ data: await getStockSummary(currentAuth(req), type) });
+});
+
+inventoryRoutes.post(
+  "/set-stock",
+  requirePermission("inventory.create"),
+  requirePermission("inventory.approve"),
+  validateBody(setStockSchema),
+  async (req, res) => {
+    const result = await adjustments.setStock(
+      currentAuth(req),
+      req.body as SetStockInput,
+      requestMeta(req),
+    );
+    res.status(201).json({ data: result });
+  },
+);
 
 inventoryRoutes.get("/export", requirePermission("inventory.export"), stockQuery, async (req, res) => {
   const auth = currentAuth(req);
