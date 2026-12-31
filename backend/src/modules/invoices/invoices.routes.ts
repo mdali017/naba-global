@@ -7,7 +7,12 @@ import { exportList } from "../../services/export.service.js";
 import { startPrint } from "../../services/print/layout.js";
 import { addPrintRoute } from "../../services/print/print-route.js";
 import { printInvoice, printMushak } from "./invoice.print.js";
-import { type ListInvoicesQuery, listInvoicesSchema } from "./invoices.schema.js";
+import {
+  type ListAllInvoicesQuery,
+  type ListInvoicesQuery,
+  listAllInvoicesSchema,
+  listInvoicesSchema,
+} from "./invoices.schema.js";
 import * as service from "./invoices.service.js";
 import { invoiceColumns } from "./invoices.sheet.js";
 
@@ -21,6 +26,10 @@ router.use(authenticate);
 router.get("/", requirePermission(view), list, async (req, res) => {
   const query = req.query as unknown as ListInvoicesQuery;
   res.json(await service.listInvoices(currentAuth(req), query));
+});
+router.get("/all", requirePermission(view), validateQuery(listAllInvoicesSchema), async (req, res) => {
+  const query = req.query as unknown as ListAllInvoicesQuery;
+  res.json(await service.listAllInvoices(currentAuth(req), query));
 });
 router.get("/export", requirePermission("invoices.export"), list, async (req, res) => {
   const query = req.query as unknown as ListInvoicesQuery;

@@ -1,30 +1,51 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { type Column, DataTable } from "@/components/shared/data-table";
-import { DocumentStatusBadge } from "@/components/shared/document-status-badge";
+import {
+  type DocumentStatus,
+  DocumentStatusBadge,
+} from "@/components/shared/document-status-badge";
 import { ExportButton } from "@/components/shared/export-button";
 import { FilterBar } from "@/components/shared/filter-bar";
 import { ListPanel } from "@/components/shared/list-panel";
-import { RowActions } from "@/components/shared/row-actions";
+import { OpenLink } from "@/components/shared/open-link";
 import { PageHeader } from "@/components/shared/page-header";
+import { PdfPreviewModal } from "@/components/shared/pdf-preview-modal";
+import { RowActions } from "@/components/shared/row-actions";
 import { TwoLines } from "@/components/shared/two-lines";
+import { Badge, type Tone } from "@/components/ui/badge";
 import { SelectField } from "@/components/ui/select-field";
 import { TextField } from "@/components/ui/text-field";
 import { DealerFilter } from "@/features/dealers/dealer-select";
+import type { OrderDisplayStatus } from "@/features/orders/api";
+import { OrderStatusBadge } from "@/features/orders/order-status-badge";
 import { useSession } from "@/lib/session-context";
 import { useFormatters } from "@/lib/use-formatters";
 import { useListParams } from "@/lib/use-list-params";
-import { type Invoice, invoicesApi, invoiceStates, stateBadges } from "./api";
+import {
+  type InvoiceKind,
+  invoiceKinds,
+  type InvoiceState,
+  invoicesApi,
+  stateBadges,
+  type UnifiedInvoice,
+  useAllInvoices,
+} from "./api";
 
-const filterNames = ["search", "state", "dealerId", "from", "to"];
-const sorts = ["date:desc", "date:asc", "dueDate:asc", "total:desc"] as const;
+const filterNames = ["search", "kind", "dealerId", "from", "to"];
+const sorts = ["date:desc", "date:asc", "total:desc"] as const;
+const kindTones: Record<InvoiceKind, Tone> = {
+  ORDER: "info",
+  PAYMENT: "success",
+  TAX: "neutral",
+};
 
 export function InvoicesPage() {
   const t = useTranslations("Invoices");
   const documentT = useTranslations("Documents");
   const salesT = useTranslations("Sales");
-  const statusT = useTranslations("DocumentStatus");
   const listT = useTranslations("List");
   const tableT = useTranslations("Table");
   const navT = useTranslations("Nav");
@@ -32,11 +53,12 @@ export function InvoicesPage() {
   const format = useFormatters();
   const { permissions } = useSession();
   const [params, change] = useListParams();
-  const invoices = invoicesApi.useList(params);
+  const [preview, setPreview] = useState<UnifiedInvoice | null>(null);
+  const invoices = useAllInvoices(params);
   const offset = invoices.data ? (invoices.data.page - 1) * invoices.data.pageSize : 0;
   const exportPath = invoicesApi.useExportPath(params);
 
-  const columns: Column<Invoice>[] = [
+  const columns: Column<UnifiedInvoice>[] = [
     {
       key: "serial",
       header: tableT("serial"),
@@ -46,14 +68,31 @@ export function InvoicesPage() {
     {
       key: "number",
       header: documentT("number"),
-      cell: (row) => <TwoLines first={row.number} second={row.dealer.name} />,
+      cell: (row) => (
+        <TwoLines
+          first={row.number}
+          second={row.reference ? `${row.dealer.name} · ${row.reference}` : row.dealer.name}
+        />
+      ),
+    },
+    {
+      key: "kind",
+      header: t("type"),
+      cell: (row) => <Badge tone={kindTones[row.kind]}>{t(`types.${row.kind}`)}</Badge>,
     },
     { key: "date", header: documentT("date"), nowrap: true, cell: (row) => format.date(row.date) },
-    { key: "due", header: t("dueDate"), nowrap: true, cell: (row) => format.date(row.dueDate) },
     {
-      key: "state",
+      key: "status",
       header: usersT("status"),
-      cell: (row) => <DocumentStatusBadge status={stateBadges[row.state]} />,
+      cell: (row) => {
+        if (row.kind === "ORDER") {
+          return <OrderStatusBadge status={row.status as OrderDisplayStatus} />;
+        }
+        if (row.kind === "TAX") {
+          return <DocumentStatusBadge status={stateBadges[row.status as InvoiceState]} />;
+        }
+        return <DocumentStatusBadge status={row.status as DocumentStatus} />;
+      },
     },
     {
       key: "total",
@@ -61,12 +100,17 @@ export function InvoicesPage() {
       align: "end",
       cell: (row) => format.money(row.total),
     },
-    { key: "open", header: t("open"), align: "end", cell: (row) => format.money(row.open) },
     {
       key: "actions",
       header: usersT("actions"),
       align: "end",
-      cell: (row) => <RowActions name={row.number} viewHref={`/invoices/${row.id}`} />,
+      cell: (row) => (
+        <RowActions
+          name={row.number}
+          onView={() => setPreview(row)}
+          extra={<OpenLink href={row.openHref} name={row.number} />}
+        />
+      ),
     },
   ];
 
@@ -93,14 +137,14 @@ export function InvoicesPage() {
             onSearch={(search) => change({ search })}
           >
             <SelectField
-              label={usersT("status")}
-              value={params.get("state") ?? ""}
-              onChange={(event) => change({ state: event.target.value })}
+              label={t("type")}
+              value={params.get("kind") ?? ""}
+              onChange={(event) => change({ kind: event.target.value })}
               options={[
                 { value: "", label: listT("all") },
-                ...invoiceStates.map((state) => ({
-                  value: state,
-                  label: statusT(stateBadges[state]),
+                ...invoiceKinds.map((kind) => ({
+                  value: kind,
+                  label: t(`types.${kind}`),
                 })),
               ]}
             />
@@ -143,6 +187,14 @@ export function InvoicesPage() {
           />
         )}
       </ListPanel>
+      {preview && (
+        <PdfPreviewModal
+          title={`${t(`types.${preview.kind}`)} — ${preview.number}`}
+          path={preview.pdfPath}
+          fileName={`${preview.number}.pdf`}
+          onClose={() => setPreview(null)}
+        />
+      )}
     </>
   );
 }

@@ -80,7 +80,7 @@ export const navGroups: NavGroup[] = [
       { label: "invoices", href: "/invoices", phase: "M3" },
       { label: "returns", href: "/returns", phase: "M3" },
       { label: "payments", href: "/payments", phase: "M3" },
-      { label: "pricingRules", href: "/pricing-rules", phase: "M3" },
+      // Temporarily hidden from the sidebar; routes remain intact if needed later.
     ],
   },
   {

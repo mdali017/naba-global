@@ -1571,6 +1571,12 @@
     "settledBy": "Settled by",
     "what": "What",
     "amount": "Amount",
+    "type": "Type",
+    "types": {
+      "ORDER": "Order invoice",
+      "PAYMENT": "Payment invoice",
+      "TAX": "Tax invoice"
+    },
     "sort": {
       "date:desc": "Newest first",
       "date:asc": "Oldest first",

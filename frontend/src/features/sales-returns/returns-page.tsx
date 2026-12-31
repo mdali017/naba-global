@@ -6,12 +6,29 @@ import { DocumentStatusBadge } from "@/components/shared/document-status-badge";
 import { PageHeader } from "@/components/shared/page-header";
 import { TwoLines } from "@/components/shared/two-lines";
 import { DealerFilter } from "@/features/dealers/dealer-select";
+import { FilteredOrdersPage } from "@/features/orders/order-status-list";
 import { useSession } from "@/lib/session-context";
 import { useFormatters } from "@/lib/use-formatters";
 import { useListParams } from "@/lib/use-list-params";
 import { salesReturnsApi } from "./api";
 
 export function ReturnsPage() {
+  const navT = useTranslations("Nav");
+  const { permissions } = useSession();
+
+  if (permissions.includes("orders.view")) {
+    return (
+      <FilteredOrdersPage
+        title={navT("returns")}
+        fixedStatus="CANCELLED"
+        exportName="cancelled-orders"
+      />
+    );
+  }
+  return <SalesReturnsList />;
+}
+
+function SalesReturnsList() {
   const t = useTranslations("SalesReturns");
   const documentT = useTranslations("Documents");
   const invoicesT = useTranslations("Invoices");

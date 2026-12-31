@@ -6,7 +6,8 @@ import { pageMeta, toSkipTake } from "../../lib/pagination.js";
 import { type Db, prisma } from "../../lib/prisma.js";
 import type { AuthContext } from "../auth/auth.repository.js";
 import { dealerScope } from "../dealers/dealers.repository.js";
-import type { ListInvoicesQuery } from "./invoices.schema.js";
+import { computeOrderDisplayStates } from "../orders/orders.service.js";
+import type { InvoiceKind, ListAllInvoicesQuery, ListInvoicesQuery } from "./invoices.schema.js";
 
 const listFields = {
   id: true,
@@ -95,6 +96,200 @@ export async function listInvoices(
     };
   });
   return { data, meta: pageMeta(query, total) };
+}
+
+/**
+ * Read-only unified invoice register combining delivery tax invoices (INV-*),
+ * order invoices (SO-*), and printable payment invoices (MR-*), newest first.
+ * Does not create accounting invoices on orders or payments.
+ */
+export async function listAllInvoices(auth: AuthContext, query: ListAllInvoicesQuery) {
+  const { companyId, permissions } = auth;
+  const { search, kind, dealerId, from, to, sort, order } = query;
+  const contains = search ? ({ contains: search, mode: "insensitive" } as const) : undefined;
+  const dateFilter = from || to ? { gte: from && toDate(from), lte: to && toDate(to) } : undefined;
+  const scopedDealer = dealerScope(auth);
+
+  const includeTax = !kind || kind === "TAX";
+  const includeOrders = (!kind || kind === "ORDER") && permissions.includes("orders.view");
+  const includePayments = (!kind || kind === "PAYMENT") && permissions.includes("payments.view");
+
+  const [taxRows, orderRows, paymentRows] = await Promise.all([
+    includeTax
+      ? prisma.invoice.findMany({
+          where: {
+            companyId,
+            dealer: scopedDealer,
+            dealerId,
+            date: dateFilter,
+            OR: contains
+              ? [{ number: contains }, { dealerName: contains }, { order: { number: contains } }]
+              : undefined,
+          },
+          select: {
+            id: true,
+            number: true,
+            date: true,
+            dueDate: true,
+            total: true,
+            createdAt: true,
+            dealer: { select: { id: true, code: true, name: true } },
+            order: { select: { number: true } },
+          },
+        })
+      : [],
+    includeOrders
+      ? prisma.salesOrder.findMany({
+          where: {
+            companyId,
+            dealer: scopedDealer,
+            dealerId,
+            date: dateFilter,
+            OR: contains ? [{ number: contains }, { dealer: { name: contains } }] : undefined,
+          },
+          select: {
+            id: true,
+            number: true,
+            date: true,
+            status: true,
+            total: true,
+            createdAt: true,
+            dealer: { select: { id: true, code: true, name: true } },
+          },
+        })
+      : [],
+    includePayments
+      ? prisma.dealerPayment.findMany({
+          where: {
+            companyId,
+            dealer: scopedDealer,
+            dealerId,
+            status: { in: ["POSTED", "PENDING_CLEARANCE"] },
+            date: dateFilter,
+            OR: contains
+              ? [{ number: contains }, { note: contains }, { dealer: { name: contains } }]
+              : undefined,
+          },
+          select: {
+            id: true,
+            number: true,
+            date: true,
+            amount: true,
+            status: true,
+            note: true,
+            createdAt: true,
+            dealer: { select: { id: true, code: true, name: true } },
+          },
+        })
+      : [],
+  ]);
+
+  const [open, orderStates] = await Promise.all([
+    openAmounts(
+      prisma,
+      companyId,
+      taxRows.map((row) => row.id),
+    ),
+    computeOrderDisplayStates(
+      prisma,
+      companyId,
+      orderRows.map((row) => ({
+        id: row.id,
+        number: row.number,
+        dealerId: row.dealer.id,
+        status: row.status,
+        total: row.total,
+      })),
+    ),
+  ]);
+
+  type Entry = {
+    id: string;
+    kind: InvoiceKind;
+    docId: string;
+    number: string;
+    date: string;
+    createdAt: string;
+    dealer: { id: string; code: string; name: string };
+    total: string;
+    status: string;
+    pdfPath: string;
+    openHref: string;
+    reference: string | null;
+    sortAmount: Decimal;
+    sortTime: number;
+  };
+
+  const entries: Entry[] = [
+    ...taxRows.map((row) => {
+      const left = open.get(row.id) ?? new Decimal(0);
+      const dueDate = fromDate(row.dueDate);
+      return {
+        id: `TAX:${row.id}`,
+        kind: "TAX" as const,
+        docId: row.id,
+        number: row.number,
+        date: fromDate(row.date),
+        createdAt: row.createdAt.toISOString(),
+        dealer: row.dealer,
+        total: moneyText(row.total),
+        status: stateOf(left, dueDate),
+        pdfPath: `/invoices/${row.id}/pdf`,
+        openHref: `/invoices/${row.id}`,
+        reference: row.order.number,
+        sortAmount: new Decimal(row.total),
+        sortTime: row.createdAt.getTime(),
+      };
+    }),
+    ...orderRows.map((row) => ({
+      id: `ORDER:${row.id}`,
+      kind: "ORDER" as const,
+      docId: row.id,
+      number: row.number,
+      date: fromDate(row.date),
+      createdAt: row.createdAt.toISOString(),
+      dealer: row.dealer,
+      total: moneyText(row.total),
+      status: orderStates.get(row.id)?.displayStatus ?? "PROCESSING",
+      pdfPath: `/orders/${row.id}/pdf`,
+      openHref: `/orders/${row.id}`,
+      reference: null,
+      sortAmount: new Decimal(row.total),
+      sortTime: row.createdAt.getTime(),
+    })),
+    ...paymentRows.map((row) => ({
+      id: `PAYMENT:${row.id}`,
+      kind: "PAYMENT" as const,
+      docId: row.id,
+      number: row.number,
+      date: fromDate(row.date),
+      createdAt: row.createdAt.toISOString(),
+      dealer: row.dealer,
+      total: moneyText(row.amount),
+      status: row.status,
+      pdfPath: `/payments/${row.id}/pdf`,
+      openHref: `/payments/${row.id}`,
+      reference: row.note?.startsWith("Order ") ? row.note.slice(6).trim() : null,
+      sortAmount: new Decimal(row.amount),
+      sortTime: row.createdAt.getTime(),
+    })),
+  ];
+
+  const dir = order === "asc" ? 1 : -1;
+  entries.sort((a, b) => {
+    if (sort === "total") {
+      const cmp = a.sortAmount.comparedTo(b.sortAmount);
+      if (cmp !== 0) return cmp * dir;
+    }
+    if (a.sortTime !== b.sortTime) return (a.sortTime - b.sortTime) * dir;
+    return a.number.localeCompare(b.number) * dir;
+  });
+
+  const { skip, take } = toSkipTake(query);
+  const data = entries
+    .slice(skip, skip + take)
+    .map(({ sortAmount: _a, sortTime: _t, ...item }) => item);
+  return { data, meta: pageMeta(query, entries.length) };
 }
 
 /** Sent back so far per invoice line, reversed returns left out. */

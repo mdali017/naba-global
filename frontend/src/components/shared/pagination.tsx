@@ -27,23 +27,24 @@ export function Pagination({ data, onPage }: PaginationProps) {
           total: format.number(total),
         })}
       </p>
-      {(lastPage > 1 || page > 1) && (
-        <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            disabled={page <= 1}
-            // Back to a page that exists, also when rows were removed in the meantime.
-            onClick={() => onPage(Math.min(page - 1, lastPage))}
-          >
-            <ChevronLeft aria-hidden className="size-4" />
-            {t("previous")}
-          </Button>
-          <Button variant="secondary" disabled={page >= lastPage} onClick={() => onPage(page + 1)}>
-            {t("next")}
-            <ChevronRight aria-hidden className="size-4" />
-          </Button>
-        </div>
-      )}
+      <div className="flex items-center gap-2">
+        <Button
+          variant="secondary"
+          disabled={page <= 1}
+          // Back to a page that exists, also when rows were removed in the meantime.
+          onClick={() => onPage(Math.min(page - 1, lastPage))}
+        >
+          <ChevronLeft aria-hidden className="size-4" />
+          {t("previous")}
+        </Button>
+        <span className="numeric min-w-12 text-center text-sm text-muted">
+          {format.number(page)} / {format.number(lastPage)}
+        </span>
+        <Button variant="secondary" disabled={page >= lastPage} onClick={() => onPage(page + 1)}>
+          {t("next")}
+          <ChevronRight aria-hidden className="size-4" />
+        </Button>
+      </div>
     </nav>
   );
 }

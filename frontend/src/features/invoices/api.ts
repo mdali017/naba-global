@@ -1,7 +1,10 @@
-import { documentApi } from "@/lib/document-api";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { DocumentStatus } from "@/components/shared/document-status-badge";
-import type { Dealer } from "@/features/orders/api";
+import type { Dealer, OrderDisplayStatus } from "@/features/orders/api";
+import { apiPage } from "@/lib/api-client";
+import { documentApi } from "@/lib/document-api";
 import type { AmountText } from "@/lib/formatters";
+import { pickParams } from "@/lib/use-list-params";
 
 type Reference = { id: string; number: string };
 
@@ -76,3 +79,32 @@ export type InvoiceDetail = Invoice & {
 
 /** Invoices are made by deliveries, so there is nothing to create or change here. */
 export const invoicesApi = documentApi<Invoice, InvoiceDetail, never>("invoices", ["state"]);
+
+export const invoiceKinds = ["ORDER", "PAYMENT", "TAX"] as const;
+export type InvoiceKind = (typeof invoiceKinds)[number];
+
+export type UnifiedInvoice = {
+  id: string;
+  kind: InvoiceKind;
+  docId: string;
+  number: string;
+  date: string;
+  createdAt: string;
+  dealer: Dealer;
+  total: AmountText;
+  status: OrderDisplayStatus | InvoiceState | DocumentStatus;
+  pdfPath: string;
+  openHref: string;
+  reference: string | null;
+};
+
+const unifiedParams = ["search", "kind", "dealerId", "from", "to", "sort", "order", "page"];
+
+export function useAllInvoices(params: URLSearchParams) {
+  const query = pickParams(params, unifiedParams);
+  return useQuery({
+    queryKey: ["invoices", "all", query],
+    queryFn: () => apiPage<UnifiedInvoice>(`/invoices/all?${query}`),
+    placeholderData: keepPreviousData,
+  });
+}

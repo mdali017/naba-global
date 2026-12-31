@@ -15,4 +15,19 @@ export const listInvoicesSchema = z.object({
   language: z.enum(["en", "bn"]).default("en"),
 });
 
+export const invoiceKinds = ["TAX", "ORDER", "PAYMENT"] as const;
+export type InvoiceKind = (typeof invoiceKinds)[number];
+
+export const listAllInvoicesSchema = z.object({
+  ...pageQuery,
+  search: z.string().trim().max(100).optional(),
+  kind: z.enum(invoiceKinds).optional(),
+  dealerId: z.uuid().optional(),
+  from: daySchema.optional(),
+  to: daySchema.optional(),
+  sort: z.enum(["date", "total"]).default("date"),
+  order: z.enum(["asc", "desc"]).default("desc"),
+});
+
 export type ListInvoicesQuery = z.infer<typeof listInvoicesSchema>;
+export type ListAllInvoicesQuery = z.infer<typeof listAllInvoicesSchema>;

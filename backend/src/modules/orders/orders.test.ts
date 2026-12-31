@@ -499,6 +499,18 @@ describe("people", () => {
     // Reversing the return restores COMPLETE status automatically
     await m.ok(m.admin.post(`/sales-returns/${returnId}/reverse`, { reason: "Recorded in error" }));
     expect((await m.ok(m.admin.get(`/orders/${invoicedOrder.id}`))).displayStatus).toBe("COMPLETE");
+
+    // Unified /invoices/all register includes TAX, ORDER and printable PAYMENT invoices, newest first.
+    const allInvoices = await m.ok(m.admin.get(`/invoices/all?dealerId=${dealer2}`));
+    expect(allInvoices.map((row: { kind: string }) => row.kind)).toEqual(
+      expect.arrayContaining(["ORDER", "TAX", "PAYMENT"]),
+    );
+    const times = allInvoices.map((row: { createdAt: string }) => new Date(row.createdAt).getTime());
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+    const onlyOrders = await m.ok(m.admin.get(`/invoices/all?dealerId=${dealer2}&kind=ORDER`));
+    expect(onlyOrders.every((row: { kind: string }) => row.kind === "ORDER")).toBe(true);
+    const storeAll = await m.store.get("/invoices/all");
+    expect(storeAll.status).toBe(403);
   });
 });
 

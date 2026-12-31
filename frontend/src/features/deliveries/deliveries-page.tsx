@@ -8,12 +8,29 @@ import { PageHeader } from "@/components/shared/page-header";
 import { TwoLines } from "@/components/shared/two-lines";
 import { ButtonLink } from "@/components/ui/button";
 import { DealerFilter } from "@/features/dealers/dealer-select";
+import { FilteredOrdersPage } from "@/features/orders/order-status-list";
 import { useSession } from "@/lib/session-context";
 import { useFormatters } from "@/lib/use-formatters";
 import { useListParams } from "@/lib/use-list-params";
 import { deliveriesApi } from "./api";
 
 export function DeliveriesPage() {
+  const navT = useTranslations("Nav");
+  const { permissions } = useSession();
+
+  if (permissions.includes("orders.view")) {
+    return (
+      <FilteredOrdersPage
+        title={navT("deliveries")}
+        fixedStatus="COMPLETE"
+        exportName="complete-orders"
+      />
+    );
+  }
+  return <DeliveryChallansList />;
+}
+
+function DeliveryChallansList() {
   const t = useTranslations("Deliveries");
   const documentT = useTranslations("Documents");
   const salesT = useTranslations("Sales");

@@ -122,6 +122,15 @@ test.describe("company admin", () => {
     expect(pdf.headers()["content-type"]).toBe("application/pdf");
     await expect(printDialog).toBeHidden();
 
+    // Both the Order invoice and Payment invoice appear immediately on /invoices, newest first.
+    await page.goto("/invoices");
+    await expect(rowOf(page, dealer.name).filter({ hasText: "Order invoice" })).toBeVisible();
+    await expect(rowOf(page, dealer.name).filter({ hasText: "Payment invoice" })).toBeVisible();
+    await rowOf(page, dealer.name).filter({ hasText: "Payment invoice" }).first().getByRole("button", { name: /^View MR-/ }).click();
+    const invPreview = page.getByRole("dialog", { name: /^Payment invoice — MR-/ });
+    await expect(invPreview.locator("iframe")).toBeVisible();
+    await invPreview.getByRole("button", { name: "Close" }).first().click();
+
     await page.goto("/payments");
     await expect(rowOf(page, dealer.name)).toContainText("৳750.00");
     await expect(rowOf(page, dealer.name)).toContainText("Posted");
@@ -225,6 +234,12 @@ test.describe("company admin", () => {
     await delDialog.getByLabel("Reason").fill("Duplicate test");
     await delDialog.getByRole("button", { name: "Delete" }).click();
     await expect(rowOf(page, walkInName)).toContainText("Cancel");
+
+    // Cancelled orders appear on Sales returns, and Deliveries shows only Complete orders.
+    await page.goto("/returns");
+    await expect(rowOf(page, walkInName)).toContainText("Cancel");
+    await page.goto("/deliveries");
+    await expect(page.getByText(walkInName)).toHaveCount(0);
   });
 
   test("does not promise the same goods twice", async ({ page }) => {

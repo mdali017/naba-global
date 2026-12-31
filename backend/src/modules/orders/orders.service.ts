@@ -48,7 +48,7 @@ type OrderDisplayState = {
  * - COMPLETE when due is 0 (deduplicated POSTED payments linked via order note or invoice allocation)
  * - PROCESSING otherwise (including pending cheques, which never reduce due)
  */
-async function computeOrderDisplayStates(
+export async function computeOrderDisplayStates(
   db: Db,
   companyId: string,
   orders: OrderStatusSeed[],

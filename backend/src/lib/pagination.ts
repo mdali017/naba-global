@@ -3,7 +3,7 @@ import { z } from "zod";
 /** Spread into the query schema of every list. */
 export const pageQuery = {
   page: z.coerce.number().int().min(1).max(100_000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  pageSize: z.coerce.number().int().min(1).max(100).default(10),
 };
 
 type Page = { page: number; pageSize: number };
