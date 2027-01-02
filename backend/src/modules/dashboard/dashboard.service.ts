@@ -11,6 +11,8 @@ import { listOrdersSchema } from "../orders/orders.schema.js";
 import { listOrders } from "../orders/orders.service.js";
 import { itemTypes } from "../products/products.schema.js";
 import { visibleTypes } from "../products/products.service.js";
+import { getFinanceNetProfitSummary, getFinanceSalesSummary } from "../reports/finance-summary.service.js";
+import { reportSchema } from "../reports/reports.schema.js";
 import { reportByMonth, reportSource, reportTotals } from "../reports/reports.service.js";
 import { findProfile } from "../settings/settings.repository.js";
 import type { DashboardQuery } from "./dashboard.schema.js";
@@ -98,9 +100,18 @@ export async function getDashboard(auth: AuthContext, query: DashboardQuery) {
     auth.permissions.includes(permission) ? find() : undefined;
 
   const days = await daysOf(companyId, query);
+  const daysQuery = reportSchema.parse({ from: days.from, to: days.to });
   const now = { from: today(), to: today() };
+  const todayQuery = reportSchema.parse({ from: now.from, to: now.to });
   const months = monthsOf(days);
   const charted = { from: months[0]!, to: periodOf(days.to, "MONTH", 1).to };
+
+  const mayOrderStats =
+    auth.permissions.includes("orders.view") && auth.permissions.includes("invoices.view");
+  const mayNetProfit =
+    auth.permissions.includes("accounts.view") &&
+    auth.permissions.includes("profit.view") &&
+    (auth.permissions.includes("orders.view") || auth.permissions.includes("invoices.view"));
 
   const [
     products,
@@ -117,6 +128,9 @@ export async function getDashboard(auth: AuthContext, query: DashboardQuery) {
     stock,
     money,
     orders,
+    financeSales,
+    financeSalesToday,
+    financeNetProfit,
   ] = await Promise.all([
     when("products.view", () =>
       prisma.item.count({
@@ -138,7 +152,17 @@ export async function getDashboard(auth: AuthContext, query: DashboardQuery) {
     findStock(auth),
     when("accounts.view", () => findMoney(auth)),
     when("orders.view", () => listOrders(auth, listOrdersSchema.parse({ pageSize: 5 }))),
+    mayOrderStats ? getFinanceSalesSummary(auth, daysQuery) : undefined,
+    mayOrderStats ? getFinanceSalesSummary(auth, todayQuery) : undefined,
+    mayNetProfit ? getFinanceNetProfitSummary(auth, daysQuery) : undefined,
   ]);
+
+  const financeMonthBy = new Map(
+    (financeSales?.monthly ?? []).map((entry) => [entry.month, entry]),
+  );
+  const netMonthBy = new Map(
+    (financeNetProfit?.monthly ?? []).map((entry) => [entry.month, entry]),
+  );
 
   const nothing = "0.00";
   return {
@@ -156,6 +180,50 @@ export async function getDashboard(auth: AuthContext, query: DashboardQuery) {
       advance: dues.advance!,
     },
     result: result && { income: result.income!, expense: result.expense!, profit: result.result! },
+    ...(financeSales?.orders && {
+      orderSales: {
+        total: financeSales.orders.active.total,
+        today: financeSalesToday?.orders?.active.total ?? nothing,
+        paid: financeSales.orders.active.paid,
+        due: financeSales.orders.active.due,
+        count: financeSales.orders.active.count,
+        processingCount: financeSales.orders.processing.count,
+        completeCount: financeSales.orders.complete.count,
+        orderedQty: financeSales.orders.totalQty,
+        ...(financeSales.orders.cost !== undefined && {
+          productionCost: financeSales.orders.cost,
+        }),
+        ...(financeSales.orders.profit !== undefined && {
+          salesProfit: financeSales.orders.profit,
+          salesMarginPercent: financeSales.orders.marginPercent ?? null,
+        }),
+      },
+      orderMonthly: months.map((month) => {
+        const fm = financeMonthBy.get(month);
+        const nm = netMonthBy.get(month);
+        return {
+          month,
+          orderSales: fm?.orderTotal ?? nothing,
+          paid: fm?.paid ?? nothing,
+          ...(financeNetProfit && {
+            salesProfit: nm?.salesProfit ?? nothing,
+            expenses: nm?.expenses ?? nothing,
+            netProfit: nm?.netProfit ?? nothing,
+          }),
+        };
+      }),
+    }),
+    ...(financeNetProfit && {
+      netProfit: {
+        salesProfit: financeNetProfit.salesProfit,
+        otherIncome: financeNetProfit.otherIncome,
+        officeExpenses: financeNetProfit.officeExpensesTotal,
+        salaries: financeNetProfit.salariesTotal,
+        totalExpenses: financeNetProfit.totalExpenses,
+        netProfit: financeNetProfit.netProfit,
+        netMarginPercent: financeNetProfit.netMarginPercent,
+      },
+    }),
     months: months.map((month) => ({
       month,
       ...(salesBy && { sales: salesBy.get(month)?.net ?? nothing }),

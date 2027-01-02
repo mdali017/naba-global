@@ -24,6 +24,15 @@ export type StockSum = {
 };
 
 /** Figures the user may not see are left out by the API. */
+export type OrderMonthlyPoint = {
+  month: string;
+  orderSales: AmountText;
+  paid: AmountText;
+  salesProfit?: AmountText;
+  expenses?: AmountText;
+  netProfit?: AmountText;
+};
+
 export type Dashboard = {
   from: string;
   to: string;
@@ -33,6 +42,29 @@ export type Dashboard = {
   collections?: { received: AmountText; today: AmountText };
   dues?: { due: AmountText; overdue: AmountText; advance: AmountText };
   result?: { income: AmountText; expense: AmountText; profit: AmountText };
+  orderSales?: {
+    total: AmountText;
+    today: AmountText;
+    paid: AmountText;
+    due: AmountText;
+    count: number;
+    processingCount: number;
+    completeCount: number;
+    orderedQty: AmountText;
+    productionCost?: AmountText;
+    salesProfit?: AmountText;
+    salesMarginPercent?: AmountText | null;
+  };
+  netProfit?: {
+    salesProfit: AmountText;
+    otherIncome: AmountText;
+    officeExpenses: AmountText;
+    salaries: AmountText;
+    totalExpenses: AmountText;
+    netProfit: AmountText;
+    netMarginPercent: AmountText | null;
+  };
+  orderMonthly?: OrderMonthlyPoint[];
   months: MonthFigures[];
   stock?: StockSum[];
   money?: { id: string; name: string; balance: AmountText }[];
