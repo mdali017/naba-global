@@ -49,6 +49,19 @@ router.post(
     res.json({ data: await service.quoteOrder(currentAuth(req), req.body as OrderInput) });
   },
 );
+router.get(
+  "/summary",
+  requirePermission("orders.view"),
+  validateQuery(listOrdersSchema),
+  async (req, res) => {
+    res.json({
+      data: await service.getOrdersSummary(
+        currentAuth(req),
+        req.query as unknown as ListOrdersQuery,
+      ),
+    });
+  },
+);
 addDocumentRoutes(router, {
   permissions: { view: "orders.view", create: "orders.create" },
   schemas: { list: listOrdersSchema, create: newOrderSchema, update: orderSchema },

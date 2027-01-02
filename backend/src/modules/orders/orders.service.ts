@@ -151,22 +151,43 @@ const listFields = {
   total: true,
   dealer: { select: { id: true, code: true, name: true } },
   salesExecutive: { select: { user: { select: { id: true, name: true } } } },
+  lines: {
+    select: {
+      id: true,
+      quantity: true,
+      item: { select: { id: true, name: true, sku: true } },
+      unit: { select: { id: true, name: true } },
+    },
+    orderBy: { position: "asc" },
+  },
 } satisfies Prisma.SalesOrderSelect;
+
+function orderBaseWhere(auth: AuthContext, query: ListOrdersQuery): Prisma.SalesOrderWhereInput {
+  const { search, dealerId, from, to } = query;
+  const contains = { contains: search, mode: "insensitive" } as const;
+  return {
+    companyId: auth.companyId,
+    dealer: dealerScope(auth),
+    dealerId,
+    date: { gte: from && toDate(from), lte: to && toDate(to) },
+    OR: search
+      ? [
+          { number: contains },
+          { dealer: { name: contains } },
+          { lines: { some: { item: { name: contains } } } },
+          { lines: { some: { item: { sku: contains } } } },
+        ]
+      : undefined,
+  };
+}
 
 export async function listOrders(
   auth: AuthContext,
   query: ListOrdersQuery,
   page: { skip: number; take: number } = toSkipTake(query),
 ) {
-  const { search, status, open, dealerId, from, to, sort, order } = query;
-  const contains = { contains: search, mode: "insensitive" } as const;
-  const baseWhere: Prisma.SalesOrderWhereInput = {
-    companyId: auth.companyId,
-    dealer: dealerScope(auth),
-    dealerId,
-    date: { gte: from && toDate(from), lte: to && toDate(to) },
-    OR: search ? [{ number: contains }, { dealer: { name: contains } }] : undefined,
-  };
+  const { status, open, sort, order } = query;
+  const baseWhere = orderBaseWhere(auth, query);
   const orderBy = [{ [sort]: order }, { number: order }] as const;
 
   let rows: Prisma.SalesOrderGetPayload<{ select: typeof listFields }>[];
@@ -227,7 +248,7 @@ export async function listOrders(
     );
   }
 
-  const data = rows.map(({ date, deliveryDate, total: value, salesExecutive, ...row }) => {
+  const data = rows.map(({ date, deliveryDate, total: value, salesExecutive, lines, ...row }) => {
     const state = states.get(row.id) ?? {
       displayStatus: "PROCESSING" as const,
       paidAmount: new Decimal(0),
@@ -235,6 +256,12 @@ export async function listOrders(
     };
     return {
       ...row,
+      lines: lines.map((line) => ({
+        id: line.id,
+        item: line.item,
+        unit: line.unit,
+        quantity: quantityText(line.quantity),
+      })),
       displayStatus: state.displayStatus,
       paidAmount: moneyText(state.paidAmount),
       dueAmount: moneyText(state.dueAmount),
@@ -245,6 +272,70 @@ export async function listOrders(
     };
   });
   return { data, meta: pageMeta(query, total) };
+}
+
+/**
+ * Filter-aware order summary for the /orders KPI cards.
+ * Active totals (totalAmount, totalPaid, totalDue) exclude CANCELLED display-status orders.
+ */
+export async function getOrdersSummary(auth: AuthContext, query: ListOrdersQuery) {
+  const { status, open } = query;
+  const isSimpleFilter = !open && Boolean(status && simpleFilterSet.has(status));
+  const where: Prisma.SalesOrderWhereInput = {
+    ...orderBaseWhere(auth, query),
+    status: open
+      ? { in: ["APPROVED", "PARTLY_DELIVERED"] }
+      : !isSimpleFilter
+        ? (status as Prisma.SalesOrderWhereInput["status"])
+        : undefined,
+  };
+  const candidates = await prisma.salesOrder.findMany({
+    where,
+    select: { id: true, number: true, dealerId: true, status: true, total: true },
+  });
+  const states = await computeOrderDisplayStates(prisma, auth.companyId, candidates);
+
+  let totalOrders = 0;
+  let processingCount = 0;
+  let completeCount = 0;
+  let cancelledCount = 0;
+  let dueOrderCount = 0;
+  let totalAmount = new Decimal(0);
+  let totalPaid = new Decimal(0);
+  let totalDue = new Decimal(0);
+
+  for (const order of candidates) {
+    const state = states.get(order.id);
+    if (!state) continue;
+    if (isSimpleFilter && state.displayStatus !== status) continue;
+    totalOrders += 1;
+    if (state.displayStatus === "CANCELLED") {
+      cancelledCount += 1;
+      continue;
+    }
+    if (state.displayStatus === "COMPLETE") completeCount += 1;
+    else processingCount += 1;
+    totalAmount = totalAmount.plus(order.total);
+    totalPaid = totalPaid.plus(state.paidAmount);
+    totalDue = totalDue.plus(state.dueAmount);
+    if (state.dueAmount.gt(0)) dueOrderCount += 1;
+  }
+
+  const collectedPercent = totalAmount.gt(0)
+    ? roundMoney(totalPaid.times(100).dividedBy(totalAmount)).toFixed(2)
+    : null;
+
+  return {
+    totalOrders,
+    processingCount,
+    completeCount,
+    cancelledCount,
+    dueOrderCount,
+    totalAmount: moneyText(totalAmount),
+    totalPaid: moneyText(totalPaid),
+    totalDue: moneyText(totalDue),
+    collectedPercent,
+  };
 }
 
 /** Delivered so far per order line. */

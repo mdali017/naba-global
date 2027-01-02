@@ -512,6 +512,64 @@ describe("people", () => {
     const storeAll = await m.store.get("/invoices/all");
     expect(storeAll.status).toBe(403);
   });
+
+  it("includes order lines, searches by product name/SKU, and computes /orders/summary accurately", async () => {
+    const tag = randomUUID().slice(0, 8);
+    const prodA = await m.goods("500", { stock: "50", cost: "300" });
+    await prisma.item.update({
+      where: { id: prodA.id },
+      data: { name: `Unique Coat ${tag}`, sku: `UC-${tag}` },
+    });
+    const prodB = await m.goods("200", { stock: "50", cost: "100" });
+    const dealerId = await m.dealer();
+
+    const accounts = await m.ok(m.admin.get("/money-accounts"));
+    const cashId = accounts.find((account: { kind: string }) => account.kind === "CASH").id as string;
+
+    // Order 1 (PROCESSING): 2 x 500 + 1 x 200 = 1200, paid 400 -> due 800
+    const order1 = await m.ok(
+      m.admin.post(
+        "/orders",
+        m.orderBody(dealerId, [m.sell(prodA, "2"), m.sell(prodB, "1")], {
+          payment: { amount: "400", method: "CASH", accountId: cashId },
+        }),
+      ),
+    );
+
+    // Order 2 (CANCELLED): 1 x 500 = 500 -> must be excluded from active summary totals
+    const cancelledBody = m.orderBody(dealerId, [m.sell(prodA, "1")]);
+    const cancelled = await m.ok(m.admin.post("/orders", cancelledBody));
+    await m.ok(
+      m.admin.post(`/orders/${cancelled.id}/cancel`, { reason: "Dealer cancelled" }),
+    );
+
+    // GET /orders returns lines and supports search by product name and SKU
+    const byName = await m.ok(m.admin.get(`/orders?dealerId=${dealerId}&search=Unique%20Coat%20${tag}`));
+    expect(byName).toHaveLength(2);
+    const first = byName.find((row: { id: string }) => row.id === order1.id);
+    expect(first.lines).toHaveLength(2);
+    expect(first.lines[0]).toMatchObject({
+      item: { id: prodA.id, name: `Unique Coat ${tag}`, sku: `UC-${tag}` },
+      quantity: "2.0000",
+    });
+
+    const bySku = await m.ok(m.admin.get(`/orders?dealerId=${dealerId}&search=UC-${tag}`));
+    expect(bySku).toHaveLength(2);
+
+    // GET /orders/summary excludes CANCELLED from amounts
+    const summary = await m.ok(m.admin.get(`/orders/summary?dealerId=${dealerId}`));
+    expect(summary).toEqual({
+      totalOrders: 2,
+      processingCount: 1,
+      completeCount: 0,
+      cancelledCount: 1,
+      dueOrderCount: 1,
+      totalAmount: "1200.00",
+      totalPaid: "400.00",
+      totalDue: "800.00",
+      collectedPercent: "33.33",
+    });
+  });
 });
 
 describe("the database", () => {

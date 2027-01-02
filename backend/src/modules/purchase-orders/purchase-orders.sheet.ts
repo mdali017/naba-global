@@ -17,6 +17,14 @@ const statuses: Record<OrderStatus, Record<Language, string>> = {
 export const orderColumns = (language: Language, withCost: boolean): SheetColumn<Row>[] => [
   { header: { en: "Number", bn: "নম্বর" }, value: (row) => row.number },
   { header: { en: "Supplier", bn: "সরবরাহকারী" }, width: 32, value: (row) => row.supplier.name },
+  {
+    header: { en: "Products", bn: "পণ্য" },
+    width: 40,
+    value: (row) =>
+      row.lines
+        .map((line) => `${line.item.name} (${line.quantity.replace(/\.?0+$/, "")} ${line.unit.name})`)
+        .join(", "),
+  },
   { header: { en: "Date", bn: "তারিখ" }, value: (row) => row.date },
   { header: { en: "Expected on", bn: "কবে আসবে" }, value: (row) => row.expectedDate },
   { header: { en: "Status", bn: "অবস্থা" }, value: (row) => statuses[row.status][language] },
@@ -26,6 +34,16 @@ export const orderColumns = (language: Language, withCost: boolean): SheetColumn
           header: { en: "Total", bn: "মোট" },
           format: "money" as const,
           value: (row: Row) => row.total,
+        },
+        {
+          header: { en: "Paid", bn: "জমা" },
+          format: "money" as const,
+          value: (row: Row) => row.paidAmount,
+        },
+        {
+          header: { en: "Due", bn: "বাকি" },
+          format: "money" as const,
+          value: (row: Row) => row.dueAmount,
         },
       ]
     : []),

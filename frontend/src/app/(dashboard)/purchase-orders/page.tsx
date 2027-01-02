@@ -6,13 +6,13 @@ import { requireSession } from "@/lib/session";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Nav");
-  return { title: t("purchaseOrders") };
+  return { title: t("purchase") };
 }
 
 export default async function Page() {
   const { permissions } = await requireSession();
   if (!permissions.includes("purchaseOrders.view")) {
-    return <NoAccess title={(await getTranslations("Nav"))("purchaseOrders")} />;
+    return <NoAccess title={(await getTranslations("Nav"))("purchase")} />;
   }
   return <OrdersPage />;
 }

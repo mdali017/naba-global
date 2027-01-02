@@ -27,6 +27,14 @@ export const orderColumns = (language: Language): SheetColumn<Row>[] => [
   { header: { en: "Dealer code", bn: "ডিলার কোড" }, value: (row) => row.dealer.code },
   { header: { en: "Dealer", bn: "ডিলার" }, width: 32, value: (row) => row.dealer.name },
   {
+    header: { en: "Products", bn: "পণ্য" },
+    width: 40,
+    value: (row) =>
+      row.lines
+        .map((line) => `${line.item.name} (${line.quantity.replace(/\.?0+$/, "")} ${line.unit.name})`)
+        .join(", "),
+  },
+  {
     header: { en: "Sales executive", bn: "সেলস এক্সিকিউটিভ" },
     width: 24,
     value: (row) => row.salesExecutive?.name,
@@ -38,4 +46,6 @@ export const orderColumns = (language: Language): SheetColumn<Row>[] => [
     value: (row) => orderDisplayStatusNames[row.displayStatus][language],
   },
   { header: { en: "Total", bn: "মোট" }, format: "money", value: (row) => row.total },
+  { header: { en: "Paid", bn: "জমা" }, format: "money", value: (row) => row.paidAmount },
+  { header: { en: "Due", bn: "বাকি" }, format: "money", value: (row) => row.dueAmount },
 ];

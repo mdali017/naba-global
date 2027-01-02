@@ -21,7 +21,7 @@ export function DeliveriesPage() {
   if (permissions.includes("orders.view")) {
     return (
       <FilteredOrdersPage
-        title={navT("deliveries")}
+        title={navT("completeOrders")}
         fixedStatus="COMPLETE"
         exportName="complete-orders"
       />

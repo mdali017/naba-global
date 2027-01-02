@@ -10,7 +10,6 @@ import {
   type LucideIcon,
   Package,
   Settings,
-  ShoppingCart,
   Store,
   Users,
 } from "lucide-react";
@@ -81,22 +80,11 @@ export const navGroups: NavGroup[] = [
     links: [
       { label: "dealers", href: "/dealers", phase: "M1" },
       { label: "orders", href: "/orders", phase: "M3" },
-      { label: "deliveries", href: "/deliveries", phase: "M3" },
+      { label: "deliveries", title: "completeOrders", href: "/deliveries", phase: "M3" },
       { label: "invoices", href: "/invoices", phase: "M3" },
       { label: "returns", href: "/returns", phase: "M3" },
       { label: "payments", href: "/payments", phase: "M3" },
       // Temporarily hidden from the sidebar; routes remain intact if needed later.
-    ],
-  },
-  {
-    label: "purchase",
-    icon: ShoppingCart,
-    links: [
-      { label: "suppliers", href: "/suppliers", phase: "M1" },
-      { label: "purchaseOrders", href: "/purchase-orders", phase: "M2" },
-      { label: "goodsReceipts", href: "/goods-receipts", phase: "M2" },
-      { label: "supplierBills", href: "/supplier-bills", phase: "M2" },
-      { label: "supplierPayments", href: "/supplier-payments", phase: "M2" },
     ],
   },
   {
@@ -106,6 +94,8 @@ export const navGroups: NavGroup[] = [
       { label: "products", href: "/products", phase: "M1" },
       { label: "inventory", href: "/inventory", phase: "M2" },
       { label: "production", href: "/production", phase: "M2" },
+      { label: "purchaseOrders", title: "purchase", href: "/purchase-orders", phase: "M2" },
+      { label: "suppliers", href: "/suppliers", phase: "M1" },
     ],
   },
   {

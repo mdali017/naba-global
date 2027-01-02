@@ -1,6 +1,9 @@
 "use client";
 
+import Decimal from "decimal.js";
+import { Banknote } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { AttachmentsCard } from "@/components/shared/attachments-card";
 import { type Column, DataTable } from "@/components/shared/data-table";
 import { ActionBar, DocumentActions } from "@/components/shared/document-actions";
@@ -12,28 +15,55 @@ import { PrintButton } from "@/components/shared/print-button";
 import { QueryState } from "@/components/shared/query-state";
 import { Totals } from "@/components/shared/totals";
 import { TwoLines } from "@/components/shared/two-lines";
-import { ButtonLink } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useSession } from "@/lib/session-context";
 import { useFormatters } from "@/lib/use-formatters";
-import { type OrderLine, type PurchaseOrderDetail, purchaseOrdersApi } from "./api";
+import {
+  type OrderLine,
+  type PurchaseOrderDetail,
+  type PurchasePaymentStatus,
+  purchaseOrdersApi,
+} from "./api";
+import { PayPurchaseModal } from "./purchase-modals";
+
+const paymentTones: Record<PurchasePaymentStatus, "success" | "warning" | "danger" | "neutral"> = {
+  PAID: "success",
+  PARTIAL: "warning",
+  DUE: "danger",
+  CANCELLED: "neutral",
+};
 
 export function OrderPage({ id }: { id: string }) {
   const t = useTranslations("PurchaseOrders");
   const order = purchaseOrdersApi.useOne(id);
+  const [paying, setPaying] = useState(false);
   return (
     <>
       <PageHeader
         title={order.data?.number ?? t("order")}
-        meta={order.data && <DocumentStatusBadge status={order.data.status} />}
-        actions={order.data && <Actions order={order.data} />}
+        meta={
+          order.data &&
+          (order.data.hasBill ? (
+            <Badge tone={paymentTones[order.data.paymentStatus]}>
+              {t(`paymentStatus.${order.data.paymentStatus}`)}
+            </Badge>
+          ) : (
+            <DocumentStatusBadge status={order.data.status} />
+          ))
+        }
+        actions={order.data && <Actions order={order.data} onPay={() => setPaying(true)} />}
       />
       <QueryState query={order}>{(data) => <Order order={data} />}</QueryState>
+      {paying && order.data && (
+        <PayPurchaseModal purchase={order.data} onClose={() => setPaying(false)} />
+      )}
     </>
   );
 }
 
-function Actions({ order }: { order: PurchaseOrderDetail }) {
+function Actions({ order, onPay }: { order: PurchaseOrderDetail; onPay: () => void }) {
   const t = useTranslations("PurchaseOrders");
   const documentT = useTranslations("Documents");
   const commonT = useTranslations("Common");
@@ -45,11 +75,24 @@ function Actions({ order }: { order: PurchaseOrderDetail }) {
   const isPending = status === "PENDING";
   const isOpen = status === "APPROVED" || status === "PARTLY_RECEIVED";
   const mayApprove = may("purchaseOrders.approve");
+  const canPay =
+    may("supplierPayments.create") &&
+    may("cost.view") &&
+    order.hasBill &&
+    order.paymentStatus !== "CANCELLED" &&
+    order.dueAmount !== undefined &&
+    new Decimal(order.dueAmount).gt(0);
   // The paper is for the supplier, who only hears of an order that was approved.
   const mayPrint = isOpen || status === "RECEIVED" || status === "CLOSED";
 
   return (
     <ActionBar>
+      {canPay && (
+        <Button onClick={onPay}>
+          <Banknote aria-hidden className="size-4" />
+          {t("recordPayment")}
+        </Button>
+      )}
       {mayPrint && (
         <PrintButton
           prints={[{ label: t("order"), path: `/purchase-orders/${id}/pdf`, name: number }]}
@@ -105,9 +148,10 @@ function Order({ order }: { order: PurchaseOrderDetail }) {
   const documentT = useTranslations("Documents");
   const usersT = useTranslations("Users");
   const navT = useTranslations("Nav");
+  const methodT = useTranslations("PaymentMethods");
   const format = useFormatters();
   const { permissions } = useSession();
-  const { lines, receipts, status, total } = order;
+  const { lines, receipts, status, total, payments = [] } = order;
   const isApproved = !["DRAFT", "PENDING"].includes(status);
 
   const columns: Column<OrderLine>[] = [
@@ -178,7 +222,7 @@ function Order({ order }: { order: PurchaseOrderDetail }) {
           rowKey={(row) => row.id}
         />
         {total && (
-          <div className="mt-4 ml-auto max-w-sm border-t border-border pt-4">
+          <div className="mt-4 ml-auto max-w-sm space-y-2 border-t border-border pt-4">
             <Totals
               rows={[
                 [t("net"), format.money(order.netAmount!)],
@@ -187,9 +231,56 @@ function Order({ order }: { order: PurchaseOrderDetail }) {
               ]}
               total={[documentT("total"), format.money(total)]}
             />
+            {order.paidAmount && order.dueAmount && (
+              <div className="space-y-1 border-t border-border pt-2 text-sm">
+                <div className="flex justify-between gap-3">
+                  <span className="text-muted">{t("alreadyPaid")}</span>
+                  <span className="numeric font-medium text-success">
+                    {format.money(order.paidAmount)}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-3 font-semibold">
+                  <span>{t("dueColumn")}</span>
+                  <span
+                    className={
+                      new Decimal(order.dueAmount).gt(0)
+                        ? "numeric text-danger"
+                        : "numeric text-success"
+                    }
+                  >
+                    {format.money(order.dueAmount)}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </Card>
+      {payments.length > 0 && (
+        <Card title={t("payments")}>
+          <DataTable
+            caption={t("payments")}
+            columns={[
+              { key: "number", header: documentT("number"), cell: (row) => row.number },
+              { key: "date", header: documentT("date"), cell: (row) => format.date(row.date) },
+              {
+                key: "method",
+                header: t("paymentMethod"),
+                cell: (row) => methodT(row.method),
+              },
+              { key: "account", header: t("reference"), cell: (row) => row.reference ?? row.account.name },
+              {
+                key: "amount",
+                header: t("paidColumn"),
+                align: "end",
+                cell: (row) => format.money(row.amount),
+              },
+            ]}
+            rows={payments}
+            rowKey={(row) => row.id}
+          />
+        </Card>
+      )}
       {receipts.length > 0 && (
         <Card title={navT("goodsReceipts")}>
           <DataTable

@@ -1,8 +1,11 @@
 import { Router } from "express";
 import { maxExportRows } from "../../lib/pagination.js";
 import { authenticate, currentAuth, requirePermission } from "../../middlewares/authenticate.js";
+import { validateBody } from "../../middlewares/validate-body.js";
+import { validateId } from "../../middlewares/validate-params.js";
 import { validateQuery } from "../../middlewares/validate-query.js";
 import { addAttachmentRoutes } from "../../services/attachment.service.js";
+import { requestMeta } from "../../services/audit.service.js";
 import {
   addAction,
   addDocumentRoutes,
@@ -14,8 +17,12 @@ import { printOrder } from "./order.print.js";
 import {
   type ListOrdersQuery,
   listOrdersSchema,
+  type NewDirectPurchaseInput,
+  newDirectPurchaseSchema,
   newOrderSchema,
   orderSchema,
+  type PayPurchaseInput,
+  payPurchaseSchema,
 } from "./purchase-orders.schema.js";
 import * as service from "./purchase-orders.service.js";
 import { orderColumns } from "./purchase-orders.sheet.js";
@@ -40,6 +47,47 @@ router.get(
       columns: orderColumns(query.language, auth.permissions.includes("cost.view")),
       rows: data,
     });
+  },
+);
+router.get(
+  "/summary",
+  requirePermission("purchaseOrders.view"),
+  validateQuery(listOrdersSchema),
+  async (req, res) => {
+    res.json({
+      data: await service.getPurchaseSummary(
+        currentAuth(req),
+        req.query as unknown as ListOrdersQuery,
+      ),
+    });
+  },
+);
+router.post(
+  "/direct",
+  requirePermission("purchaseOrders.create"),
+  validateBody(newDirectPurchaseSchema),
+  async (req, res) => {
+    const data = await service.createDirectPurchase(
+      currentAuth(req),
+      req.body as NewDirectPurchaseInput,
+      requestMeta(req),
+    );
+    res.status(201).json({ data });
+  },
+);
+router.post(
+  "/:id/pay",
+  requirePermission("supplierPayments.create"),
+  validateId,
+  validateBody(payPurchaseSchema),
+  async (req, res) => {
+    const data = await service.payPurchase(
+      currentAuth(req),
+      String(req.params.id),
+      req.body as PayPurchaseInput,
+      requestMeta(req),
+    );
+    res.status(201).json({ data });
   },
 );
 addDocumentRoutes(router, {

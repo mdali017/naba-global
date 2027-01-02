@@ -551,3 +551,111 @@ describe("who may do what", () => {
     expect(codeOf(await f.admin.delete(`${path}/${files[0].fileId}`))).toBe("WRONG_STATUS");
   });
 });
+
+describe("simple direct purchase", () => {
+  it("buys directly with stock-in, supplier bill, partial payment, follow-up pay, and summary", async () => {
+    const tag = randomUUID().slice(0, 8);
+    const a = await f.item("RAW_MATERIAL");
+    const b = await f.item("PACKAGING");
+    await prisma.item.update({
+      where: { id: a.id },
+      data: { name: `Direct Resin ${tag}`, sku: `DR-${tag}` },
+    });
+    const supplierId = await f.supplier();
+    const cashId = (await f.ok(f.admin.get("/money-accounts")))[0].id as string;
+    const grniBefore = await f.balanceOf("receivedNotInvoiced");
+    const directId = randomUUID();
+
+    // Buy directly: 10 x 50 + 5 x 20 + 10 landed cost = 610 total; pay 250 now -> 360 due
+    const created = await f.ok(
+      f.admin.post("/purchase-orders/direct", {
+        id: directId,
+        supplierId,
+        date: today(),
+        invoiceNumber: `MEMO-${tag}`,
+        landedCost: "10",
+        note: "Direct factory purchase",
+        lines: [
+          { itemId: a.id, unitId: a.unitId, quantity: "10", unitCost: "50", discount: "0", taxRate: "0" },
+          { itemId: b.id, unitId: b.unitId, quantity: "5", unitCost: "20", discount: "0", taxRate: "0" },
+        ],
+        payment: {
+          amount: "250",
+          method: "CASH",
+          accountId: cashId,
+        },
+      }),
+    );
+    expect(created.id).toBe(directId);
+
+    // Stock immediately updated (500 + 100 = 600 + 10 landed cost = 610 total stock value)
+    const [qtyA, valA] = await f.stockOf(a.id);
+    const [qtyB, valB] = await f.stockOf(b.id);
+    expect(qtyA).toBe("10.0000");
+    expect(qtyB).toBe("5.0000");
+    expect(Number(valA) + Number(valB)).toBeCloseTo(610, 2);
+
+    // GRNI unchanged (cleared to 0 net for this direct purchase); supplier owed is 360
+    expect(await f.balanceOf("receivedNotInvoiced")).toBe(grniBefore);
+    expect(await f.owed(supplierId)).toBe("360.00");
+
+    // Product search & paymentStatus / lines returned on list
+    const list = await f.ok(f.admin.get(`/purchase-orders?supplierId=${supplierId}&search=DR-${tag}`));
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({
+      id: directId,
+      status: "RECEIVED",
+      paymentStatus: "PARTIAL",
+      hasBill: true,
+      total: "610.00",
+      paidAmount: "250.00",
+      dueAmount: "360.00",
+    });
+    expect(list[0].lines).toHaveLength(2);
+
+    // Summary matches
+    const summary = await f.ok(f.admin.get(`/purchase-orders/summary?supplierId=${supplierId}`));
+    expect(summary).toMatchObject({
+      totalPurchases: 1,
+      paidCount: 0,
+      partialCount: 1,
+      dueCount: 0,
+      purchasesWithDueCount: 1,
+      totalAmount: "610.00",
+      totalPaid: "250.00",
+      totalDue: "360.00",
+    });
+
+    // Follow-up payment settles the remaining 360
+    await f.ok(
+      f.admin.post(`/purchase-orders/${directId}/pay`, {
+        id: randomUUID(),
+        amount: "360",
+        method: "CASH",
+        accountId: cashId,
+        date: today(),
+      }),
+    );
+    expect(await f.owed(supplierId)).toBe("0.00");
+    const detail = await f.ok(f.admin.get(`/purchase-orders/${directId}`));
+    expect(detail).toMatchObject({
+      paymentStatus: "PAID",
+      paidAmount: "610.00",
+      dueAmount: "0.00",
+    });
+    expect(detail.payments).toHaveLength(2);
+
+    // Store role without cost.view cannot call /direct or /summary
+    expect((await f.store.get("/purchase-orders/summary")).status).toBe(403);
+    expect(
+      (
+        await f.store.post("/purchase-orders/direct", {
+          id: randomUUID(),
+          supplierId,
+          date: today(),
+          lines: [{ itemId: a.id, unitId: a.unitId, quantity: "1", unitCost: "10" }],
+        })
+      ).status,
+    ).toBe(403);
+  });
+});

@@ -5,8 +5,9 @@ import { DeliveriesPage } from "@/features/deliveries/deliveries-page";
 import { requireSession } from "@/lib/session";
 
 export async function generateMetadata(): Promise<Metadata> {
+  const { permissions } = await requireSession();
   const t = await getTranslations("Nav");
-  return { title: t("deliveries") };
+  return { title: permissions.includes("orders.view") ? t("completeOrders") : t("deliveries") };
 }
 
 export default async function Page() {

@@ -141,7 +141,9 @@ test.describe("company admin", () => {
     await proof(page, "purchase/11-invoice-twice");
 
     await page.goto(`/purchase-orders?search=${encodeURIComponent(supplier)}`);
-    await expect(rowOf(page, supplier)).toContainText("Received");
+    await expect(rowOf(page, supplier)).toContainText("Due");
+    await page.goto(`/purchase-orders/${id}`);
+    await expect(page.getByText("Received", { exact: true }).first()).toBeVisible();
   });
 
   test("returns goods after the bill, which lowers what we owe", async ({ page }) => {

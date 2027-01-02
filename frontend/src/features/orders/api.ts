@@ -5,6 +5,7 @@ import type { PaymentMethod } from "@/features/money-accounts/payment-methods";
 import { api } from "@/lib/api-client";
 import { documentApi } from "@/lib/document-api";
 import type { AmountText } from "@/lib/formatters";
+import { pickParams } from "@/lib/use-list-params";
 
 type Named = { id: string; name: string };
 export type Dealer = Named & { code: string };
@@ -23,6 +24,13 @@ export type OrderStatus = (typeof orderStatuses)[number];
 export const orderSimpleStatuses = ["PROCESSING", "COMPLETE", "CANCELLED"] as const;
 export type OrderDisplayStatus = (typeof orderSimpleStatuses)[number];
 
+export type OrderListLine = {
+  id: string;
+  item: Named & { sku: string };
+  unit: Named;
+  quantity: AmountText;
+};
+
 export type Order = {
   id: string;
   number: string;
@@ -35,6 +43,19 @@ export type Order = {
   dealer: Dealer;
   salesExecutive: Named | null;
   total: AmountText;
+  lines: OrderListLine[];
+};
+
+export type OrdersSummary = {
+  totalOrders: number;
+  processingCount: number;
+  completeCount: number;
+  cancelledCount: number;
+  dueOrderCount: number;
+  totalAmount: AmountText;
+  totalPaid: AmountText;
+  totalDue: AmountText;
+  collectedPercent: AmountText | null;
 };
 
 /** Whether the dealer may have this order. "problems" is empty when it fits. */
@@ -81,7 +102,7 @@ type OrderAmounts = Amounts & {
   overDiscounted: boolean;
 };
 
-export type OrderDetail = Order &
+export type OrderDetail = Omit<Order, "lines"> &
   OrderAmounts & {
     deliveryAddress: string | null;
     paymentDays: number;
@@ -134,6 +155,22 @@ export type OrderInput = {
 };
 
 export const ordersApi = documentApi<Order, OrderDetail, OrderInput>("orders", ["open"]);
+
+export const useOrdersSummary = (params: URLSearchParams) => {
+  const query = pickParams(params, [
+    "search",
+    "status",
+    "open",
+    "dealerId",
+    "from",
+    "to",
+  ]);
+  return useQuery({
+    queryKey: ["orders", "summary", query],
+    queryFn: () => api<OrdersSummary>(`/orders/summary?${query}`),
+    placeholderData: keepPreviousData,
+  });
+};
 
 /** What an order would cost now. The rules are only known to the API. */
 export type Quote = OrderAmounts & {
