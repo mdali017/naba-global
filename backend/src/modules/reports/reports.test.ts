@@ -467,6 +467,15 @@ describe("finance sales and production report summaries", () => {
       new Decimal(summary.orders.processing.total).plus(summary.orders.complete.total).toFixed(2),
     );
     expect(summary.orders.uninvoicedCount).toBeGreaterThanOrEqual(2);
+    // Order-based profit reflects ordered quantity and production/item cost.
+    const itemFiltered = await m.ok(
+      m.admin.get(`/reports/finance-sales/summary?itemId=${item.id}`),
+    );
+    // VAT (15% inclusive) is on in this suite: net ex-VAT = 1500 / 1.15 = 1304.35; cost = 900.00
+    expect(itemFiltered.orders.totalQty).toBe("3.0000");
+    expect(itemFiltered.orders.cost).toBe("900.00");
+    expect(itemFiltered.orders.profit).toBe("404.35");
+    expect(itemFiltered.orders.marginPercent).toBe("31.00");
 
     // `order-sales` report matches summary active total across groupings.
     const orderSalesReport = await report("order-sales?by=order");

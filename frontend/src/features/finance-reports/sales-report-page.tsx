@@ -217,6 +217,26 @@ function SalesSummaryBody({ data }: { data: FinanceSalesSummary }) {
           value: format.money(orders.active.due),
           note: salesT("processingCount", { count: format.number(orders.processing.count) }),
         },
+        ...(orders.profit !== undefined
+          ? [
+              {
+                label: salesT("salesProfit"),
+                value: format.money(orders.profit),
+                note:
+                  orders.cost !== undefined
+                    ? salesT("profitNote", {
+                        qty: format.number(orders.totalQty),
+                        cost: format.money(orders.cost),
+                      })
+                    : orders.marginPercent != null
+                      ? salesT("profitMarginNote", {
+                          percent: format.number(orders.marginPercent),
+                          qty: format.number(orders.totalQty),
+                        })
+                      : salesT("noMargin"),
+              },
+            ]
+          : []),
         {
           label: salesT("ordersCancelled"),
           value: format.money(orders.cancelled.total),
@@ -245,7 +265,11 @@ function SalesSummaryBody({ data }: { data: FinanceSalesSummary }) {
   const series: TrendSeries[] = [
     ...(orders ? [{ key: "orderTotal", label: salesT("activeOrderSales"), color: "c1" as const, kind: "money" as const }] : []),
     ...(orders ? [{ key: "paid", label: salesT("collected"), color: "c2" as const, kind: "money" as const }] : []),
-    ...(invoiced ? [{ key: "invoicedNet", label: salesT("invoicedNet"), color: "c3" as const, kind: "money" as const }] : []),
+    ...(orders && orders.profit !== undefined
+      ? [{ key: "profit", label: salesT("salesProfit"), color: "c3" as const, kind: "money" as const }]
+      : invoiced
+        ? [{ key: "invoicedNet", label: salesT("invoicedNet"), color: "c3" as const, kind: "money" as const }]
+        : []),
   ];
 
   const ledgerLabels: Record<string, string> = {
@@ -263,7 +287,16 @@ function SalesSummaryBody({ data }: { data: FinanceSalesSummary }) {
         </p>
       )}
 
-      <div className={clsx("grid grid-cols-2 gap-4", cards.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-2")}>
+      <div
+        className={clsx(
+          "grid grid-cols-2 gap-4",
+          cards.length >= 5
+            ? "md:grid-cols-3 lg:grid-cols-5"
+            : cards.length === 4
+              ? "lg:grid-cols-4"
+              : "lg:grid-cols-2",
+        )}
+      >
         {cards.map((card) => (
           <StatCard key={card.label} {...card} oneLineFor={longest} />
         ))}
@@ -291,6 +324,22 @@ function SalesSummaryBody({ data }: { data: FinanceSalesSummary }) {
               <CalcRow label={salesT("grossItems")} value={format.money(orders.active.gross)} />
               <CalcRow label={salesT("lessDiscount")} value={format.money(orders.active.discount)} />
               <CalcRow label={salesT("netExVat")} value={format.money(orders.active.net)} />
+              <CalcRow label={salesT("orderedQty")} value={format.number(orders.totalQty)} />
+              {orders.cost !== undefined && (
+                <CalcRow label={salesT("lessProductionCost")} value={format.money(orders.cost)} />
+              )}
+              {orders.profit !== undefined && (
+                <CalcRow
+                  label={salesT("salesProfit")}
+                  note={
+                    orders.marginPercent != null
+                      ? salesT("margin", { percent: format.number(orders.marginPercent) })
+                      : salesT("noMargin")
+                  }
+                  value={format.money(orders.profit)}
+                  strong
+                />
+              )}
               <CalcRow label={salesT("addVat")} value={format.money(orders.active.tax)} />
               <CalcRow label={salesT("addTransport")} value={format.money(orders.active.transport)} />
               <CalcRow label={salesT("collected")} value={format.money(orders.active.paid)} strong />

@@ -37,6 +37,10 @@ export type FinanceSalesSummary = {
     uninvoicedCount: number;
     uninvoicedValue: AmountText;
     collectedPercent: AmountText | null;
+    totalQty: AmountText;
+    cost?: AmountText;
+    profit?: AmountText;
+    marginPercent?: AmountText | null;
   } | null;
   invoiced: {
     invoices: number;
@@ -57,6 +61,7 @@ export type FinanceSalesSummary = {
     orderTotal?: AmountText;
     paid?: AmountText;
     due?: AmountText;
+    profit?: AmountText;
     invoicedNet?: AmountText;
   }[];
 };
