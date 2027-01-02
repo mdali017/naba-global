@@ -25,6 +25,10 @@ export type NavLink = {
   phase: Phase;
   /** Sidebar text when it differs from the permission/module name. */
   title?: NavLabel;
+  /** When set, all listed permissions are required instead of `${label}.view`. */
+  requiresAll?: string[];
+  /** When set, at least one listed permission is required as well. */
+  requiresAny?: string[];
 };
 export type NavGroup = { label: NavLabel; icon: LucideIcon; links: NavLink[] };
 export type TopNavLink = {
@@ -109,6 +113,19 @@ export const navGroups: NavGroup[] = [
     icon: Landmark,
     links: [
       { label: "accounts", href: "/accounts", phase: "M4" },
+      {
+        label: "salesReport",
+        href: "/finance/sales-report",
+        phase: "M4",
+        requiresAll: ["reports.view", "invoices.view"],
+      },
+      {
+        label: "productionReport",
+        href: "/finance/production-report",
+        phase: "M4",
+        requiresAll: ["reports.view"],
+        requiresAny: ["production.view", "accounts.view"],
+      },
       { label: "reports", href: "/reports", phase: "M4" },
     ],
   },
@@ -131,8 +148,14 @@ export const navGroups: NavGroup[] = [
   },
 ];
 
-export const canOpen = (link: NavLink, permissions: string[]) =>
-  permissions.includes(`${link.label}.view`);
+export const canOpen = (link: NavLink, permissions: string[]) => {
+  const all = link.requiresAll
+    ? link.requiresAll.every((permission) => permissions.includes(permission))
+    : permissions.includes(`${link.label}.view`);
+  const any =
+    !link.requiresAny || link.requiresAny.some((permission) => permissions.includes(permission));
+  return all && any;
+};
 
 export const inventoryLink: TopNavLink = {
   label: "inventory",

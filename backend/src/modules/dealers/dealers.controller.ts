@@ -17,6 +17,11 @@ export const listDealers: RequestHandler = async (req, res) => {
   res.json(await dealersService.listDealers(currentAuth(req), query));
 };
 
+export const getDealersSummary: RequestHandler = async (req, res) => {
+  const query = req.query as unknown as ListDealersQuery;
+  res.json({ data: await dealersService.getDealersSummary(currentAuth(req), query) });
+};
+
 export const exportDealers: RequestHandler = async (req, res) => {
   const query = req.query as unknown as ListDealersQuery;
   const page = { skip: 0, take: maxExportRows };

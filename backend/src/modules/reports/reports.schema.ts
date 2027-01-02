@@ -30,6 +30,7 @@ export const reportSchema = z
     itemType: word.optional(),
     method: word.optional(),
     due: word.optional(),
+    orderStatus: z.enum(["PROCESSING", "COMPLETE", "CANCELLED"]).optional(),
     activity: word.optional(),
   })
   // Without dates: this month until today.
@@ -54,6 +55,7 @@ export const filterNames = [
   "itemType",
   "method",
   "due",
+  "orderStatus",
   "activity",
 ] as const satisfies (keyof ReportQuery)[];
 export type FilterName = (typeof filterNames)[number];

@@ -20,7 +20,8 @@ import { type FilterName, type ReportQuery, reportSchema } from "./reports.schem
 const { sql, raw } = Prisma;
 
 const mayOpen = ({ permissions }: AuthContext, report: Report) =>
-  report.needs.every((permission) => permissions.includes(permission));
+  report.needs.every((permission) => permissions.includes(permission)) &&
+  (!report.anyNeeds || report.anyNeeds.some((permission) => permissions.includes(permission)));
 const mayExport = ({ permissions }: AuthContext, { exportNeeds }: Report) =>
   permissions.includes("reports.export") && (!exportNeeds || permissions.includes(exportNeeds));
 

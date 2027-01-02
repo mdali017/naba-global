@@ -67,7 +67,8 @@ export function SetStockModal({
       : new Decimal(0);
   const nextDec = safeQuantity(quantity);
   const diffDec = nextDec ? nextDec.minus(currentDec) : null;
-  const startingFromZero = currentDec.isZero() && Boolean(nextDec?.gt(0));
+  const previousCost = row?.defaultCost ?? picked?.defaultCost ?? "";
+  const showCostField = seesCost && Boolean(targetId) && (diffDec === null || diffDec.gte(0));
   const ready = Boolean(targetId) && nextDec !== null && (row !== undefined || !lookup.isFetching);
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -79,7 +80,7 @@ export function SetStockModal({
         id,
         itemId: targetId,
         quantity: nextDec.toString(),
-        ...(seesCost && startingFromZero && costCleaned ? { unitCost: costCleaned } : {}),
+        ...(showCostField && costCleaned ? { unitCost: costCleaned } : {}),
         reason: reason.trim() || t("defaultReason"),
       },
       { onSuccess: onClose },
@@ -97,7 +98,7 @@ export function SetStockModal({
             onChange={(item) => {
               setPicked(item);
               setQuantity("");
-              setUnitCost(item?.defaultCost ?? "");
+              setUnitCost("");
             }}
           />
         )}
@@ -138,10 +139,21 @@ export function SetStockModal({
           required
         />
 
-        {seesCost && startingFromZero && (
+        {showCostField && (
           <AmountField
             label={t("unitCostOptional")}
-            hint={t("unitCostHint")}
+            hint={
+              previousCost && Number(previousCost) > 0
+                ? t("unitCostHintWithPrevious", {
+                    cost: format.money(previousCost as AmountText),
+                  })
+                : t("unitCostHint")
+            }
+            placeholder={
+              previousCost && Number(previousCost) > 0
+                ? String(Number(previousCost))
+                : undefined
+            }
             value={unitCost}
             onChange={(event) => setUnitCost(event.target.value)}
           />

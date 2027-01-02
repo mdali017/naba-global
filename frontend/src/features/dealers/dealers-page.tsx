@@ -12,6 +12,7 @@ import { ListPanel } from "@/components/shared/list-panel";
 import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
 import { DeleteRecordModal, RowActions } from "@/components/shared/row-actions";
+import { StatCard } from "@/components/shared/stat-card";
 import { StatusSortFilters } from "@/components/shared/status-sort-filters";
 import { TwoLines } from "@/components/shared/two-lines";
 import { Alert } from "@/components/ui/alert";
@@ -22,7 +23,7 @@ import { useSession } from "@/lib/session-context";
 import { useApiErrorText } from "@/lib/use-api-error-text";
 import { useFormatters } from "@/lib/use-formatters";
 import { useListParams } from "@/lib/use-list-params";
-import { type Dealer, dealersApi, type Division, usePlaces } from "./api";
+import { type Dealer, dealersApi, type Division, useDealersSummary, usePlaces } from "./api";
 import { DealerForm } from "./dealer-page";
 
 const filters = ["search", "status", "division", "district"];
@@ -44,6 +45,7 @@ export function DealersPage() {
   const [editing, setEditing] = useState<Dealer | null>(null);
   const [deleting, setDeleting] = useState<Dealer | null>(null);
   const dealers = dealersApi.useList(params);
+  const summary = useDealersSummary(params);
   const offset = dealers.data ? (dealers.data.page - 1) * dealers.data.pageSize : 0;
   const exportPath = dealersApi.useExportPath(params);
   const { data: places = [] } = usePlaces();
@@ -82,6 +84,38 @@ export function DealersPage() {
       header: t("place"),
       cell: (row) => (
         <TwoLines first={districtName(row) ?? "–"} second={row.territory?.name} />
+      ),
+    },
+    {
+      key: "orders",
+      header: t("orders"),
+      align: "end",
+      cell: (row) => format.number(row.orderCount),
+    },
+    {
+      key: "totalAmount",
+      header: t("totalAmount"),
+      align: "end",
+      cell: (row) => format.money(row.totalAmount),
+    },
+    {
+      key: "paidAmount",
+      header: t("paidAmount"),
+      align: "end",
+      cell: (row) => (
+        <span className={Number(row.paidAmount) > 0 ? "text-success" : undefined}>
+          {format.money(row.paidAmount)}
+        </span>
+      ),
+    },
+    {
+      key: "dueAmount",
+      header: t("dueAmount"),
+      align: "end",
+      cell: (row) => (
+        <span className={Number(row.dueAmount) > 0 ? "font-medium text-danger" : undefined}>
+          {format.money(row.dueAmount)}
+        </span>
       ),
     },
     {
@@ -126,6 +160,45 @@ export function DealersPage() {
           />
         }
       />
+      {summary.data && (() => {
+        const s = summary.data;
+        const cards = [
+          {
+            label: t("stats.totalDealers"),
+            value: format.number(s.totalDealers),
+            note: t("stats.activeInactive", {
+              active: format.number(s.activeCount),
+              inactive: format.number(s.inactiveCount),
+            }),
+          },
+          {
+            label: t("stats.totalAmount"),
+            value: format.money(s.totalAmount),
+            note: t("stats.ordersCount", { count: format.number(s.totalOrders) }),
+          },
+          {
+            label: t("stats.totalPaid"),
+            value: format.money(s.totalPaid),
+            note:
+              s.collectedPercent != null
+                ? t("stats.collectedPct", { percent: format.number(s.collectedPercent) })
+                : t("stats.noOrders"),
+          },
+          {
+            label: t("stats.totalDue"),
+            value: format.money(s.totalDue),
+            note: t("stats.dealersWithDue", { count: format.number(s.dealersWithDueCount) }),
+          },
+        ];
+        const longest = Math.max(...cards.map((card) => card.value.length));
+        return (
+          <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {cards.map((card) => (
+              <StatCard key={card.label} {...card} oneLineFor={longest} />
+            ))}
+          </div>
+        );
+      })()}
       <ListPanel
         label={navT("dealers")}
         query={dealers}
@@ -268,10 +341,38 @@ function DealerViewModal({
           <span>{data.code}</span>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 min-[22.5rem]:grid-cols-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="min-w-0 rounded-lg border border-border bg-background p-3">
+            <p className="text-xs text-muted">{t("totalAmount")}</p>
+            <p className="numeric mt-0.5 text-sm font-semibold wrap-anywhere">
+              {format.money(data.totalAmount)}
+            </p>
+          </div>
+          <div className="min-w-0 rounded-lg border border-border bg-background p-3">
+            <p className="text-xs text-muted">{t("paidAmount")}</p>
+            <p className="numeric mt-0.5 text-sm font-semibold text-success wrap-anywhere">
+              {format.money(data.paidAmount)}
+            </p>
+          </div>
+          <div className="min-w-0 rounded-lg border border-border bg-background p-3">
+            <p className="text-xs text-muted">{t("dueAmount")}</p>
+            <p
+              className={`numeric mt-0.5 text-sm font-semibold wrap-anywhere ${
+                Number(data.dueAmount) > 0 ? "text-danger" : ""
+              }`}
+            >
+              {format.money(data.dueAmount)}
+            </p>
+          </div>
           <div className="min-w-0 rounded-lg border border-border bg-background p-3">
             <p className="text-xs text-muted">{balance.label}</p>
             <p className="numeric mt-0.5 text-sm font-semibold wrap-anywhere">{balance.amount}</p>
+          </div>
+          <div className="min-w-0 rounded-lg border border-border bg-background p-3">
+            <p className="text-xs text-muted">{t("orders")}</p>
+            <p className="numeric mt-0.5 text-sm font-semibold wrap-anywhere">
+              {format.number(data.orderCount)}
+            </p>
           </div>
           <div className="min-w-0 rounded-lg border border-border bg-background p-3">
             <p className="text-xs text-muted">{t("credit")}</p>

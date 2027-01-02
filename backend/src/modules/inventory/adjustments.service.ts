@@ -255,7 +255,9 @@ export async function postAdjustmentLines(
       const base = { itemId, kind: "count", quantity: difference.abs() };
       if (difference.isZero()) move = null;
       else if (difference.isNegative()) move = { ...base, direction: "out" };
-      else move = { ...base, direction: "in", averageOr: line.item.defaultCost };
+      else if (line.unitCost !== null) {
+        move = { ...base, direction: "in", value: difference.times(cost) };
+      } else move = { ...base, direction: "in", averageOr: line.item.defaultCost };
     }
     return move ? [{ lineId: line.id, itemId, move }] : [];
   });
@@ -375,6 +377,39 @@ export async function setStock(
 
   const currentBefore = (await itemStock(prisma, companyId, [itemId])).get(itemId)?.quantity ?? new Decimal(0);
   if (target.eq(currentBefore)) {
+    if (unitCost !== undefined && seesCost(auth)) {
+      await prisma.$transaction(async (tx) => {
+        await loadItems(tx, companyId, [{ itemId }]);
+        const item = await tx.item.findUniqueOrThrow({
+          where: { companyId_id: { companyId, id: itemId } },
+          select: { name: true, defaultCost: true },
+        });
+        if (!new Decimal(item.defaultCost).eq(unitCost)) {
+          await tx.item.update({
+            where: { companyId_id: { companyId, id: itemId } },
+            data: { defaultCost: costText(unitCost) },
+          });
+          await tx.itemPrice.create({
+            data: {
+              companyId,
+              itemId,
+              kind: "COST",
+              price: costText(unitCost),
+              changedBy: userId,
+            },
+          });
+          await auditChange(tx, auth, meta, {
+            action: "product.update",
+            targetType: "product",
+            targetId: itemId,
+            before: { name: item.name, defaultCost: costText(item.defaultCost) },
+            after: { name: item.name, defaultCost: costText(unitCost) },
+            reason,
+          });
+        }
+      });
+      return { id: null, number: null, changed: true };
+    }
     return { id: null, number: null, changed: false };
   }
 
@@ -396,10 +431,30 @@ export async function setStock(
       },
       select: { id: true },
     });
+    const isGain = target.gt(current);
     const useOpening = !priorOpening && current.isZero() && target.gt(0) && seesCost(auth);
     const type: AdjustmentInput["type"] = useOpening ? "OPENING" : "COUNT";
     const date = today();
-    const resolvedCost = useOpening ? costText(unitCost ?? defaultCost) : null;
+    // If a new manufacturing cost is provided on stock-in, use it and update the product's cost;
+    // otherwise inherit the product's previous manufacturing cost.
+    const nextDefault = seesCost(auth) && unitCost !== undefined ? new Decimal(unitCost) : null;
+    if (nextDefault && !new Decimal(defaultCost).eq(nextDefault)) {
+      await tx.item.update({
+        where: { companyId_id: { companyId, id: itemId } },
+        data: { defaultCost: costText(nextDefault) },
+      });
+      await tx.itemPrice.create({
+        data: {
+          companyId,
+          itemId,
+          kind: "COST",
+          price: costText(nextDefault),
+          changedBy: userId,
+        },
+      });
+    }
+    const resolvedCost =
+      seesCost(auth) && isGain ? costText(nextDefault ?? defaultCost) : null;
 
     await tx.stockAdjustment.create({
       data: {

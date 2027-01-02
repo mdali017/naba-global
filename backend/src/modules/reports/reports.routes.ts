@@ -7,6 +7,7 @@ import { auditChange, requestMeta } from "../../services/audit.service.js";
 import { startPrint } from "../../services/print/layout.js";
 import { renderPdf, sendPdf } from "../../services/print/pdf.service.js";
 import { buildWorkbook, sendWorkbook } from "../../services/spreadsheet.service.js";
+import { getFinanceProductionSummary, getFinanceSalesSummary } from "./finance-summary.service.js";
 import { detailsOf, isWide, printReport, sheetColumns, sheetRows, totalsRow } from "./report.print.js";
 import { languageSchema, type ReportQuery, reportSchema } from "./reports.schema.js";
 import * as service from "./reports.service.js";
@@ -23,6 +24,19 @@ router.use(authenticate, requirePermission("reports.view"));
 router.get("/", validateQuery(languageSchema), (req, res) => {
   const { language } = req.query as unknown as ReportQuery;
   res.json({ data: service.listReports(currentAuth(req), language) });
+});
+
+router.get("/finance-sales/summary", validateQuery(reportSchema), async (req, res) => {
+  const data = await getFinanceSalesSummary(currentAuth(req), req.query as unknown as ReportQuery);
+  res.json({ data });
+});
+
+router.get("/finance-production/summary", validateQuery(reportSchema), async (req, res) => {
+  const data = await getFinanceProductionSummary(
+    currentAuth(req),
+    req.query as unknown as ReportQuery,
+  );
+  res.json({ data });
 });
 
 const describe: ByKey = async (req, res) => {

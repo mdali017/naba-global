@@ -15,6 +15,11 @@ export const listProducts: RequestHandler = async (req, res) => {
   res.json(await productsService.listProducts(currentAuth(req), query));
 };
 
+export const getProductsSummary: RequestHandler = async (req, res) => {
+  const query = req.query as unknown as ListProductsQuery;
+  res.json({ data: await productsService.getProductsSummary(currentAuth(req), query) });
+};
+
 export const exportProducts: RequestHandler = async (req, res) => {
   const auth = currentAuth(req);
   const query = req.query as unknown as ListProductsQuery;

@@ -11,6 +11,7 @@ import {
   deleteDealer,
   exportDealers,
   getDealer,
+  getDealersSummary,
   listDealers,
   listExecutives,
   listOptions,
@@ -28,6 +29,7 @@ const query = validateQuery(listDealersSchema);
 
 dealersRoutes.use(authenticate);
 dealersRoutes.get("/", view, query, listDealers);
+dealersRoutes.get("/summary", view, query, getDealersSummary);
 dealersRoutes.get("/export", requirePermission("dealers.export"), query, exportDealers);
 dealersRoutes.get("/options", view, listOptions);
 dealersRoutes.get("/executives", view, listExecutives);

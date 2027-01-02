@@ -118,6 +118,18 @@ export const filters: Record<FilterName, Filter> = {
     label: text("Status", "অবস্থা"),
     options: (_auth, language) => fromLabels(dueLabels, language),
   },
+  orderStatus: {
+    label: text("Order status", "অর্ডারের অবস্থা"),
+    options: (_auth, language) =>
+      fromLabels(
+        {
+          PROCESSING: text("Processing", "চলমান"),
+          COMPLETE: text("Complete", "সম্পন্ন"),
+          CANCELLED: text("Cancelled", "বাতিল"),
+        },
+        language,
+      ),
+  },
   activity: {
     label: text("Which actions", "কোন কাজ"),
     options: (_auth, language) =>

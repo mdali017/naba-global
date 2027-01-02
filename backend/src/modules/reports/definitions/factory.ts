@@ -2,6 +2,7 @@ import { Prisma } from "../../../generated/prisma/client.js";
 import { today } from "../../../lib/dates.js";
 import type { AuthContext } from "../../auth/auth.repository.js";
 import { visibleTypes } from "../../products/products.service.js";
+import { loadReadyProductsCost } from "../ready-products-cost.service.js";
 import {
   amount,
   between,
@@ -21,7 +22,7 @@ import {
   typeColumn,
   unitColumn,
 } from "../parts.js";
-import { defineReports } from "../report.types.js";
+import { defineReports, type ReportRow } from "../report.types.js";
 import type { ReportQuery } from "../reports.schema.js";
 
 const { sql, empty } = Prisma;
@@ -96,6 +97,56 @@ const productionGroupings: Grouping[] = [
 ];
 
 export const factoryReports = defineReports([
+  {
+    key: "ready-products-cost",
+    group: "factory",
+    title: text("Ready products & cost", "তৈরি পণ্য ও খরচ"),
+    note: text(
+      "Ready products only. Uses manufacturing cost from product setup and stock-in updates (falls back to previous cost when left blank) to calculate stock cost and profit/loss from active orders.",
+      "শুধু তৈরি পণ্য। পণ্য তৈরির ও স্টক-ইনের সময় দেওয়া উৎপাদন খরচ দিয়ে (খালি রাখলে আগের খরচ ধরে) মোট খরচ ও লাভ-ক্ষতি হিসাব করা হয়েছে।",
+    ),
+    needs: [],
+    anyNeeds: ["production.view", "accounts.view"],
+    period: "range",
+    filters: ["itemId"],
+    columns: [
+      ...itemColumns,
+      unitColumn,
+      quantity("stock_in_qty", "Stock in", "স্টক ইন"),
+      quantity("stock_qty", "Stock", "মজুদ"),
+      column("mfg_unit_cost", "Mfg cost / unit", "প্রতি ইউনিট খরচ", "cost", { needs: "cost.view" }),
+      cost("stock_in_cost", "Stock-in cost", "স্টক-ইন খরচ"),
+      cost("total_mfg_cost", "Total mfg cost", "মোট উৎপাদন খরচ"),
+      column("dealer_price", "Dealer price", "ডিলার দাম", "money"),
+      column("sold_qty", "Sold qty", "বিক্রি পরিমাণ", "quantity", { needs: "orders.view" }),
+      amount("sales_revenue", "Sales (ex-VAT)", "বিক্রয় (ভ্যাট ছাড়া)", { needs: "orders.view" }),
+      cost("sold_mfg_cost", "Sold cost", "বিক্রি হওয়া পণ্যের খরচ"),
+      amount("profit_loss", "Profit / Loss", "লাভ / ক্ষতি", { needs: "profit.view" }),
+      column("unit_margin", "Margin / unit", "প্রতি ইউনিট লাভ", "money", { needs: "profit.view" }),
+    ],
+    rows: async (auth, query): Promise<ReportRow[]> => {
+      const rows = await loadReadyProductsCost(auth, query);
+      return rows.map((row) => ({
+        values: {
+          sku: row.sku,
+          item: row.item,
+          unit: row.unit,
+          stock_in_qty: row.stockInQty,
+          stock_qty: row.stockQty,
+          dealer_price: row.dealerPrice,
+          ...(row.soldQty !== undefined && { sold_qty: row.soldQty }),
+          ...(row.salesRevenue !== undefined && { sales_revenue: row.salesRevenue }),
+          ...(row.mfgUnitCost !== undefined && { mfg_unit_cost: row.mfgUnitCost }),
+          ...(row.stockInCost !== undefined && { stock_in_cost: row.stockInCost }),
+          ...(row.totalMfgCost !== undefined && { total_mfg_cost: row.totalMfgCost }),
+          ...(row.soldMfgCost !== undefined && { sold_mfg_cost: row.soldMfgCost }),
+          ...(row.profitLoss !== undefined && { profit_loss: row.profitLoss }),
+          ...(row.unitMargin !== undefined && { unit_margin: row.unitMargin }),
+        },
+        link: { type: "item", id: row.id },
+      }));
+    },
+  },
   {
     key: "stock",
     group: "factory",
@@ -245,10 +296,11 @@ export const factoryReports = defineReports([
     group: "factory",
     title: text("Production", "উৎপাদন"),
     note: text(
-      "Only approved production. The cost is that of the good output.",
-      "শুধু অনুমোদিত উৎপাদন। খরচ ধরা হয়েছে ভালো পণ্যের।",
+      "Only approved production. Cost of good output = materials + labour and overhead − scrap value − abnormal loss.",
+      "শুধু অনুমোদিত উৎপাদন। ভালো পণ্যের খরচ = কাঁচামাল + মজুরি ও অন্য খরচ − স্ক্র্যাপ মূল্য − অস্বাভাবিক ক্ষতি।",
     ),
-    needs: ["production.view"],
+    needs: [],
+    anyNeeds: ["production.view", "accounts.view"],
     period: "range",
     by: productionGroupings.map(({ key, label }) => ({ key, label })),
     filters: ["itemId"],
@@ -256,10 +308,14 @@ export const factoryReports = defineReports([
       const { key, columns } = findGrouping(productionGroupings, query);
       return [
         ...columns,
+        // Different products have different stock units, so planned qty is shown per batch/product.
+        ...(key === "month" ? [] : [quantity("planned", "Planned", "পরিকল্পিত")]),
         quantity("good", "Good output", "ভালো পণ্য"),
         quantity("damaged", "Damaged", "নষ্ট"),
         cost("materials", "Materials", "কাঁচামাল ও প্যাকেজিং"),
         cost("applied", "Labour and overhead", "মজুরি ও অন্য খরচ"),
+        cost("scrap_value", "Scrap value", "স্ক্র্যাপ মূল্য"),
+        cost("abnormal_loss", "Abnormal loss", "অস্বাভাবিক ক্ষতি"),
         cost("total_cost", "Total cost", "মোট খরচ"),
         // Different products have no unit cost together.
         ...(key === "month"
@@ -271,8 +327,10 @@ export const factoryReports = defineReports([
     sql: (auth, query) => {
       const grouping = findGrouping(productionGroupings, query);
       return sql`
-        SELECT ${grouping.select}, sum(p.good_quantity) AS good, sum(p.damaged_quantity) AS damaged,
+        SELECT ${grouping.select}, sum(p.planned_quantity) AS planned,
+          sum(p.good_quantity) AS good, sum(p.damaged_quantity) AS damaged,
           sum(coalesce(u.value, 0)) AS materials, sum(p.labor_cost + p.overhead_cost) AS applied,
+          sum(p.scrap_value) AS scrap_value, sum(p.abnormal_loss) AS abnormal_loss,
           sum(p.total_cost) AS total_cost,
           round(sum(p.total_cost) / nullif(sum(p.good_quantity), 0), 6) AS unit_cost,
           ${linkOf(grouping)}

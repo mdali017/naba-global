@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PriceKind } from "../../generated/prisma/enums.js";
 import { AppError } from "../../lib/errors.js";
-import { costText, Decimal, moneyText, quantityText } from "../../lib/money.js";
+import { costText, Decimal, moneyText, quantityText, roundMoney } from "../../lib/money.js";
 import { maxExportRows, pageMeta } from "../../lib/pagination.js";
 import { type Db, isForeignKeyViolation, isUniqueViolation, prisma } from "../../lib/prisma.js";
 import { auditChange, type RequestMeta } from "../../services/audit.service.js";
@@ -42,6 +42,75 @@ function present(auth: AuthContext, row: repository.ItemRow, stock: Awaited<Retu
       reserved: quantityText(reserved),
       available: quantityText(available),
     },
+  };
+}
+
+export async function getProductsSummary(auth: AuthContext, query: ListProductsQuery) {
+  const { companyId, permissions } = auth;
+  const types = visibleTypes(auth);
+  const { search, type, categoryId, brandId, status } = query;
+  const contains = { contains: search, mode: "insensitive" } as const;
+  const seesCost = maySeeCost(auth);
+  const seesProfit = seesCost && permissions.includes("profit.view");
+
+  const items = await prisma.item.findMany({
+    where: {
+      companyId,
+      type: { in: type ? types.filter((item) => item === type) : types },
+      categoryId,
+      brandId,
+      isActive: status ? status === "active" : undefined,
+      OR: search ? [{ sku: contains }, { name: contains }] : undefined,
+    },
+    select: { id: true, type: true, isActive: true, defaultCost: true, dealerPrice: true, minStock: true },
+  });
+
+  const stock =
+    items.length > 0
+      ? await itemStock(
+          prisma,
+          companyId,
+          items.map((item) => item.id),
+        )
+      : new Map<string, { quantity: Decimal; reserved: Decimal; available: Decimal; value: Decimal }>();
+
+  let activeCount = 0;
+  let inStockCount = 0;
+  let outOfStockCount = 0;
+  let lowStockCount = 0;
+  let totalCostValue = new Decimal(0);
+  let sellableCostValue = new Decimal(0);
+  let dealerStockValue = new Decimal(0);
+
+  for (const item of items) {
+    if (item.isActive) activeCount += 1;
+    const balance = stock.get(item.id);
+    const qty = balance?.quantity ?? new Decimal(0);
+    const available = balance?.available ?? new Decimal(0);
+    if (qty.gt(0)) inStockCount += 1;
+    else outOfStockCount += 1;
+    if (available.lt(item.minStock)) lowStockCount += 1;
+    if (qty.gt(0)) {
+      const itemCost = seesCost ? roundMoney(qty.times(item.defaultCost)) : new Decimal(0);
+      if (seesCost) totalCostValue = totalCostValue.plus(itemCost);
+      // Only sellable goods have dealer prices, so raw materials & packaging never skew potential profit.
+      if (item.type === "FINISHED_GOOD" || item.type === "TRADING_GOOD") {
+        dealerStockValue = dealerStockValue.plus(roundMoney(qty.times(item.dealerPrice)));
+        if (seesCost) sellableCostValue = sellableCostValue.plus(itemCost);
+      }
+    }
+  }
+
+  return {
+    totalProducts: items.length,
+    activeCount,
+    inactiveCount: items.length - activeCount,
+    inStockCount,
+    outOfStockCount,
+    lowStockCount,
+    dealerStockValue: moneyText(dealerStockValue),
+    ...(seesCost && { totalCostValue: moneyText(totalCostValue) }),
+    ...(seesProfit && { expectedProfit: moneyText(dealerStockValue.minus(sellableCostValue)) }),
   };
 }
 

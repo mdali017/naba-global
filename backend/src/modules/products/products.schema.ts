@@ -46,8 +46,8 @@ export const listProductsSchema = z.object({
   categoryId: id.optional(),
   brandId: id.optional(),
   status: z.enum(["active", "inactive"]).optional(),
-  sort: z.enum(["name", "sku", "createdAt"]).default("name"),
-  order: z.enum(["asc", "desc"]).default("asc"),
+  sort: z.enum(["name", "sku", "createdAt"]).default("createdAt"),
+  order: z.enum(["asc", "desc"]).default("desc"),
   language: z.enum(["en", "bn"]).default("en"),
 });
 

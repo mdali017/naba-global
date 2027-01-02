@@ -54,6 +54,8 @@ type Common = {
   note?: Text;
   /** All of these are needed, besides reports.view. */
   needs: Permission[];
+  /** At least one of these is needed, besides reports.view and `needs`. */
+  anyNeeds?: Permission[];
   /** Needed for PDF and Excel, besides reports.export. */
   exportNeeds?: Permission;
   /** From day to day, or how things are now. */

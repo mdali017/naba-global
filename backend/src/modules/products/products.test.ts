@@ -109,6 +109,66 @@ describe("products", () => {
     for (const text of texts) expect(text).not.toMatch(/850\.12|defaultCost|COST/);
     expect((await sales.post("/products", product())).status).toBe(403);
     expect((await sales.get("/products/export")).status).toBe(403);
+
+    const salesSummary = (await sales.get("/products/summary?search=cost%20check")).body.data;
+    expect(salesSummary.totalProducts).toBe(1);
+    expect(salesSummary.totalCostValue).toBeUndefined();
+    expect(salesSummary.expectedProfit).toBeUndefined();
+  });
+
+  it("computes accurate server-side /products/summary totals matching filters", async () => {
+    const sku = `SUM-${randomUUID().slice(0, 6)}`;
+    const item = await create({
+      sku,
+      name: `Summary ${sku}`,
+      defaultCost: "1800",
+      dealerPrice: "2400",
+      minStock: "5",
+    });
+    await prisma.$transaction((tx) =>
+      moveStock(
+        tx,
+        { companyId: company.company.id, userId: company.admin.id },
+        { date: "2026-12-24", sourceType: "test", sourceId: randomUUID() },
+        [{ itemId: item.id, kind: "opening", direction: "in", quantity: "10", value: "18000" }],
+      ),
+    );
+    const res = await admin.get(`/products/summary?search=${sku}&type=FINISHED_GOOD`);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      totalProducts: 1,
+      activeCount: 1,
+      inactiveCount: 0,
+      inStockCount: 1,
+      outOfStockCount: 0,
+      lowStockCount: 0,
+      totalCostValue: "18000.00",
+      dealerStockValue: "24000.00",
+      expectedProfit: "6000.00",
+    });
+
+    // Raw material with cost 100 and dealerPrice 0 adds to totalCostValue without skewing expectedProfit.
+    const raw = await create({
+      sku: `RAW-${randomUUID().slice(0, 6)}`,
+      name: `Summary Raw ${sku}`,
+      type: "RAW_MATERIAL",
+      defaultCost: "100",
+      dealerPrice: "0",
+    });
+    await prisma.$transaction((tx) =>
+      moveStock(
+        tx,
+        { companyId: company.company.id, userId: company.admin.id },
+        { date: "2026-12-24", sourceType: "test", sourceId: randomUUID() },
+        [{ itemId: raw.id, kind: "opening", direction: "in", quantity: "5", value: "500" }],
+      ),
+    );
+    const mixed = (await admin.get(`/products/summary?search=${sku}`)).body.data;
+    expect(mixed).toMatchObject({
+      totalCostValue: "18500.00",
+      dealerStockValue: "24000.00",
+      expectedProfit: "6000.00",
+    });
   });
 
   it("writes a price history and leaves unchanged prices out", async () => {

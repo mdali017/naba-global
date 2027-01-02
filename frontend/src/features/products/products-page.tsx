@@ -1,5 +1,6 @@
 "use client";
 
+import Decimal from "decimal.js";
 import { useTranslations } from "next-intl";
 import { useId, useMemo, useState } from "react";
 import { ActiveBadge } from "@/components/shared/active-badge";
@@ -11,6 +12,7 @@ import { ListPanel } from "@/components/shared/list-panel";
 import { PageHeader } from "@/components/shared/page-header";
 import { QueryState } from "@/components/shared/query-state";
 import { DeleteRecordModal, RowActions } from "@/components/shared/row-actions";
+import { StatCard } from "@/components/shared/stat-card";
 import { StatusSortFilters } from "@/components/shared/status-sort-filters";
 import { TwoLines } from "@/components/shared/two-lines";
 import { Alert } from "@/components/ui/alert";
@@ -19,11 +21,12 @@ import { FormActions, Modal } from "@/components/ui/modal";
 import { SelectField } from "@/components/ui/select-field";
 import { MasterFilter } from "@/features/masters/master-select";
 import { trimAmount } from "@/lib/form";
+import type { AmountText } from "@/lib/formatters";
 import { useSession } from "@/lib/session-context";
 import { useApiErrorText } from "@/lib/use-api-error-text";
 import { useFormatters } from "@/lib/use-formatters";
 import { useListParams } from "@/lib/use-list-params";
-import { itemTypes, type Product, productsApi } from "./api";
+import { itemTypes, type Product, productsApi, useProductsSummary } from "./api";
 import { ProductForm } from "./product-page";
 
 const filters = ["search", "status", "type", "categoryId", "brandId"];
@@ -38,6 +41,7 @@ export function ProductsPage() {
   const format = useFormatters();
   const { permissions } = useSession();
   const editable = permissions.includes("products.create");
+  const seesCost = permissions.includes("cost.view");
   const remove = productsApi.useRemove();
   const [params, change] = useListParams();
   const [viewing, setViewing] = useState<Product | null>(null);
@@ -46,6 +50,7 @@ export function ProductsPage() {
   const isReadyProducts = params.get("type") === "FINISHED_GOOD";
   const activeFilters = isReadyProducts ? ["search", "status"] : filters;
   const products = productsApi.useList(params);
+  const summary = useProductsSummary(params);
   const exportPath = productsApi.useExportPath(params);
   const offset = products.data ? (products.data.page - 1) * products.data.pageSize : 0;
 
@@ -80,11 +85,46 @@ export function ProductsPage() {
     ...(isReadyProducts
       ? []
       : [{ key: "category", header: t("category"), cell: (row: Product) => row.category?.name ?? "–" }]),
+    ...(seesCost
+      ? [
+          {
+            key: "cost",
+            header: t("costPrice"),
+            align: "end" as const,
+            cell: (row: Product) => {
+              if (row.defaultCost === undefined) return "–";
+              const cost = new Decimal(row.defaultCost);
+              const qty = new Decimal(row.stock.quantity);
+              const showTotal = cost.gt(0) && qty.gt(0);
+              return (
+                <span className="inline-flex flex-col items-end">
+                  <span>{format.money(row.defaultCost)}</span>
+                  {showTotal && (
+                    <span className="text-[11px] leading-tight text-muted">
+                      {t("costTotal", {
+                        amount: format.money(
+                          cost.times(qty).toDecimalPlaces(2).toFixed(2) as AmountText,
+                        ),
+                      })}
+                    </span>
+                  )}
+                </span>
+              );
+            },
+          },
+        ]
+      : []),
     {
       key: "price",
       header: t("dealerPrice"),
       align: "end",
       cell: (row) => format.money(row.dealerPrice),
+    },
+    {
+      key: "mrp",
+      header: t("mrpShort"),
+      align: "end",
+      cell: (row) => format.money(row.mrp),
     },
     {
       key: "stock",
@@ -125,6 +165,51 @@ export function ProductsPage() {
           />
         }
       />
+      {summary.data && (() => {
+        const s = summary.data;
+        const cards = [
+          {
+            label: t("stats.totalProducts"),
+            value: format.number(s.totalProducts),
+            note: t("stats.activeInactive", {
+              active: format.number(s.activeCount),
+              inactive: format.number(s.inactiveCount),
+            }),
+          },
+          {
+            label: t("stats.inStock"),
+            value: format.number(s.inStockCount),
+            note: t("stats.outOfStock", { count: format.number(s.outOfStockCount) }),
+          },
+          s.totalCostValue !== undefined
+            ? {
+                label: t("stats.totalCostValue"),
+                value: format.money(s.totalCostValue),
+                note: t("stats.costBasis"),
+              }
+            : {
+                label: t("stats.lowStock"),
+                value: format.number(s.lowStockCount),
+                note: t("stats.belowMin"),
+              },
+          {
+            label: t("stats.dealerValue"),
+            value: format.money(s.dealerStockValue),
+            note:
+              s.expectedProfit !== undefined
+                ? t("stats.expectedProfit", { amount: format.money(s.expectedProfit) })
+                : t("stats.dealerBasis"),
+          },
+        ];
+        const longest = Math.max(...cards.map((card) => card.value.length));
+        return (
+          <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {cards.map((card) => (
+              <StatCard key={card.label} {...card} oneLineFor={longest} />
+            ))}
+          </div>
+        );
+      })()}
       <ListPanel
         label={navT("products")}
         query={products}
@@ -168,10 +253,10 @@ export function ProductsPage() {
               params={params}
               change={change}
               sorts={[
+                { value: "createdAt:desc", label: usersT("sort.createdAt:desc") },
                 { value: "name:asc", label: usersT("sort.name:asc") },
                 { value: "name:desc", label: usersT("sort.name:desc") },
                 { value: "sku:asc", label: t("sku") },
-                { value: "createdAt:desc", label: usersT("sort.createdAt:desc") },
               ]}
             />
           </FilterBar>

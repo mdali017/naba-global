@@ -133,6 +133,44 @@ describe("opening stock", () => {
     expect(storeSummary.totalValue).toBeUndefined();
   });
 
+  it("updates manufacturing cost on stock-in when provided and inherits previous cost when omitted", async () => {
+    const item = await f.item("FINISHED_GOOD");
+    await prisma.item.update({ where: { id: item.id }, data: { defaultCost: "200" } });
+
+    // Stock in 10 leaving cost blank -> uses 200 -> 2,000.00
+    await f.ok(
+      f.admin.post("/inventory/set-stock", {
+        id: randomUUID(),
+        itemId: item.id,
+        quantity: "10",
+      }) as never,
+    );
+    expect(await f.stockOf(item.id)).toEqual(["10.0000", "2000.00"]);
+
+    // Stock in +10 (to 20) providing new cost 250 -> +2,500.00 -> 4,500.00, defaultCost becomes 250
+    await f.ok(
+      f.admin.post("/inventory/set-stock", {
+        id: randomUUID(),
+        itemId: item.id,
+        quantity: "20",
+        unitCost: "250",
+      }) as never,
+    );
+    expect(await f.stockOf(item.id)).toEqual(["20.0000", "4500.00"]);
+    const updated = await prisma.item.findUniqueOrThrow({ where: { id: item.id }, select: { defaultCost: true } });
+    expect(Number(updated.defaultCost)).toBe(250);
+
+    // Stock in +10 (to 30) leaving cost blank -> inherits 250 -> +2,500.00 -> 7,000.00
+    await f.ok(
+      f.admin.post("/inventory/set-stock", {
+        id: randomUUID(),
+        itemId: item.id,
+        quantity: "30",
+      }) as never,
+    );
+    expect(await f.stockOf(item.id)).toEqual(["30.0000", "7000.00"]);
+  });
+
   it("reports processingOrders count and quantity only for PROCESSING orders", async () => {
     const item = await f.item("FINISHED_GOOD");
     const dealer = await prisma.dealer.create({

@@ -3,6 +3,12 @@ import { today } from "../../../lib/dates.js";
 import type { AuthContext } from "../../auth/auth.repository.js";
 import { ownDealers } from "../../dealers/dealers.repository.js";
 import {
+  groupOrdersByItem,
+  groupOrdersByKey,
+  loadEnrichedOrders,
+  selectOrdersForReport,
+} from "../order-sales.service.js";
+import {
   amount,
   between,
   column,
@@ -23,7 +29,7 @@ import {
   text,
   unitColumn,
 } from "../parts.js";
-import { defineReports } from "../report.types.js";
+import { defineReports, type ReportRow } from "../report.types.js";
 import type { ReportQuery } from "../reports.schema.js";
 
 const { sql, empty } = Prisma;
@@ -165,9 +171,10 @@ const groupings = (query: ReportQuery): Grouping[] => {
         unitColumn,
         column("sold", "Sold", "বিক্রি", "quantity"),
         column("returned", "Returned", "ফেরত", "quantity"),
+        column("net_qty", "Net qty", "নিট পরিমাণ", "quantity"),
       ],
       select: sql`it.sku AS sku, ${itemName} AS item, un.name AS unit, sum(f.sold) AS sold,
-        sum(f.returned) AS returned`,
+        sum(f.returned) AS returned, sum(f.sold - f.returned) AS net_qty`,
       // Leaves out transport, which belongs to no product.
       joins: sql`JOIN erp.items it ON it.id = f.item_id ${itemJoins}`,
       groupBy: sql`it.id, it.sku, it.name, sz.name, sh.name, un.name`,
@@ -193,7 +200,158 @@ const executiveColumn = column("executive", "Sales executive", "সেলস এ
   width: 24,
 });
 
+const orderStatusLabels = {
+  PROCESSING: text("Processing", "চলমান"),
+  COMPLETE: text("Complete", "সম্পন্ন"),
+  CANCELLED: text("Cancelled", "বাতিল"),
+};
+const yesNoLabels = {
+  YES: text("Yes", "হ্যাঁ"),
+  NO: text("No", "না"),
+};
+
+const orderSalesGroupings = [
+  { key: "order", label: text("Order", "অর্ডার") },
+  { key: "day", label: text("Day", "দিন") },
+  { key: "month", label: text("Month", "মাস") },
+  { key: "dealer", label: text("Dealer", "ডিলার") },
+  { key: "item", label: text("Product", "পণ্য") },
+];
+
+const orderMoneyColumns = [
+  amount("processing", "Processing", "চলমান"),
+  amount("complete", "Complete", "সম্পন্ন"),
+  amount("net", "Net (ex-VAT)", "নিট (ভ্যাট ছাড়া)"),
+  amount("tax", "VAT", "ভ্যাট"),
+  amount("transport", "Transport", "পরিবহন"),
+  amount("total", "Total", "মোট"),
+  amount("paid", "Paid", "জমা"),
+  amount("due", "Due", "বাকি"),
+];
+
 export const salesReports = defineReports([
+  {
+    key: "order-sales",
+    group: "sales",
+    title: text("Order sales", "অর্ডার ভিত্তিক বিক্রয়"),
+    note: text(
+      "From sales orders (Processing and Complete). Cancelled orders are excluded unless filtered.",
+      "সেলস অর্ডার থেকে (চলমান ও সম্পন্ন)। আলাদাভাবে না বাছলে বাতিল অর্ডার বাদ দেওয়া হয়।",
+    ),
+    needs: ["orders.view"],
+    period: "range",
+    by: orderSalesGroupings,
+    filters: ["dealerId", "salesExecutiveId", "territoryId", "itemId", "orderStatus"],
+    columns: (query) => {
+      switch (query.by) {
+        case "day":
+          return [
+            { ...dateColumn, link: true },
+            column("orders", "Orders", "অর্ডার", "count"),
+            ...orderMoneyColumns,
+          ];
+        case "month":
+          return [
+            { ...monthColumn, link: true },
+            column("orders", "Orders", "অর্ডার", "count"),
+            ...orderMoneyColumns,
+          ];
+        case "dealer":
+          return [
+            column("code", "Dealer code", "ডিলার কোড", "text", { link: true, nowrap: true }),
+            dealerColumn,
+            column("orders", "Orders", "অর্ডার", "count"),
+            ...orderMoneyColumns,
+          ];
+        case "item":
+          return [
+            ...itemColumns,
+            unitColumn,
+            column("orders", "Orders", "অর্ডার", "count"),
+            column("quantity", "Ordered qty", "অর্ডার পরিমাণ", "quantity"),
+            amount("discount", "Discount", "ছাড়"),
+            amount("net", "Net (ex-VAT)", "নিট (ভ্যাট ছাড়া)"),
+            amount("tax", "VAT", "ভ্যাট"),
+            amount("total", "Total", "মোট"),
+          ];
+        default:
+          return [
+            dateColumn,
+            numberColumn,
+            dealerColumn,
+            column("status", "Status", "অবস্থা", "text", { labels: orderStatusLabels }),
+            column("invoiced", "Invoiced", "ইনভয়েস", "text", { labels: yesNoLabels }),
+            amount("net", "Net (ex-VAT)", "নিট (ভ্যাট ছাড়া)"),
+            amount("tax", "VAT", "ভ্যাট"),
+            amount("transport", "Transport", "পরিবহন"),
+            amount("total", "Total", "মোট"),
+            amount("paid", "Paid", "জমা"),
+            amount("due", "Due", "বাকি"),
+          ];
+      }
+    },
+    rows: async (auth, query): Promise<ReportRow[]> => {
+      const all = await loadEnrichedOrders(auth, query);
+      const selected = selectOrdersForReport(all, query.orderStatus);
+      const byRange = (first: string, last: string) => ({
+        type: "report",
+        id: `order-sales?from=${first}&to=${last}${query.orderStatus ? `&orderStatus=${query.orderStatus}` : ""}`,
+      });
+      switch (query.by) {
+        case "day":
+          return groupOrdersByKey(
+            selected,
+            (order) => ({ id: order.date, values: { date: order.date } }),
+            (day) => byRange(day, day),
+          ).sort((a, b) => (b.values.date ?? "").localeCompare(a.values.date ?? ""));
+        case "month": {
+          const monthEndStr = (month: string) => {
+            const [y, m] = month.split("-").map(Number) as [number, number];
+            return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+          };
+          return groupOrdersByKey(
+            selected,
+            (order) => {
+              const month = `${order.date.slice(0, 7)}-01`;
+              return { id: month, values: { month } };
+            },
+            (month) => byRange(month, monthEndStr(month)),
+          ).sort((a, b) => (b.values.month ?? "").localeCompare(a.values.month ?? ""));
+        }
+        case "dealer":
+          return groupOrdersByKey(
+            selected,
+            (order) => ({
+              id: order.dealerId,
+              values: { code: order.dealerCode, dealer: order.dealerName },
+            }),
+            (dealerId) => ({
+              type: "report",
+              id: `order-sales?from=${query.from}&to=${query.to}&dealerId=${dealerId}${query.orderStatus ? `&orderStatus=${query.orderStatus}` : ""}`,
+            }),
+          ).sort((a, b) => Number(b.values.total) - Number(a.values.total));
+        case "item":
+          return groupOrdersByItem(selected, query.itemId);
+        default:
+          return selected.map((order) => ({
+            values: {
+              date: order.date,
+              number: order.number,
+              dealer: order.dealerName,
+              status: order.displayStatus,
+              invoiced: order.invoiced ? "YES" : "NO",
+              net: order.net.toFixed(2),
+              tax: order.tax.toFixed(2),
+              transport: order.transport.toFixed(2),
+              total: order.total.toFixed(2),
+              paid: order.paid.toFixed(2),
+              due: order.due.toFixed(2),
+            },
+            link: { type: "order", id: order.id },
+          }));
+      }
+    },
+  },
   {
     key: "sales",
     group: "sales",

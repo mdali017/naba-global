@@ -207,7 +207,13 @@ describe("with VAT, discounts, returns and things that were undone", () => {
       unbilled: "0.00",
     });
     const making = (await report("production")).meta.totals;
-    expect(making).toEqual({ materials: "200.00", applied: "120.00", total_cost: "305.00" });
+    expect(making).toEqual({
+      materials: "200.00",
+      applied: "120.00",
+      scrap_value: "0.00",
+      abnormal_loss: "15.00",
+      total_cost: "305.00",
+    });
     expect((await report("consumption")).rows[0]!.values).toMatchObject({
       used: "10.0000",
       wasted: "2.0000",
@@ -402,5 +408,253 @@ describe("Excel and PDF", () => {
     expect((await m.accounts.get("/reports/audit/export")).status).toBe(403);
     expect(codeOf(await m.accounts.get("/reports/audit"))).toBe("FORBIDDEN");
     expect((await m.accounts.download("/reports/sales/export")).status).toBe(200);
+    // Accounts can read and export the Production report without access to /production ops.
+    expect((await m.accounts.get("/reports/production")).status).toBe(200);
+    expect((await m.accounts.download("/reports/production/export")).status).toBe(200);
+  });
+});
+
+describe("finance sales and production report summaries", () => {
+  it("reports order sales (processing + complete), reconciles posted invoices, and excludes cancelled", async () => {
+    // Create an un-invoiced order with a direct posted payment (PROCESSING) and one fully paid (COMPLETE).
+    const item = await m.goods("500", { stock: "20", cost: "300" });
+    await prisma.item.update({ where: { id: item.id }, data: { taxCode: "STD" } });
+    const processingOrder = await m.ok(
+      m.admin.post("/orders", {
+        id: randomUUID(),
+        date: today(),
+        dealerId: otherDealerId,
+        lines: [{ itemId: item.id, unitId: item.unitId, quantity: "2", unitPrice: "500" }],
+      }),
+    );
+    await m.ok(m.admin.post(`/orders/${processingOrder.id}/submit`));
+    await m.ok(m.admin.post(`/orders/${processingOrder.id}/approve`, { note: "Approved" }));
+    const directPay = m.paymentBody(otherDealerId, "400", {
+      method: "CASH",
+      accountId: m.cash,
+      note: `Order ${processingOrder.number}`,
+    });
+    await m.ok(m.accounts.post("/payments", directPay));
+    await m.ok(m.accounts.post(`/payments/${directPay.id}/post`));
+
+    const completeOrder = await m.ok(
+      m.admin.post("/orders", {
+        id: randomUUID(),
+        date: today(),
+        dealerId: otherDealerId,
+        lines: [{ itemId: item.id, unitId: item.unitId, quantity: "1", unitPrice: "500" }],
+      }),
+    );
+    await m.ok(m.admin.post(`/orders/${completeOrder.id}/submit`));
+    await m.ok(m.admin.post(`/orders/${completeOrder.id}/approve`, { note: "Approved" }));
+    const fullPay = m.paymentBody(otherDealerId, "500", {
+      method: "CASH",
+      accountId: m.cash,
+      note: `Order ${completeOrder.number}`,
+    });
+    await m.ok(m.accounts.post("/payments", fullPay));
+    await m.ok(m.accounts.post(`/payments/${fullPay.id}/post`));
+
+    const summary = await m.ok(m.admin.get("/reports/finance-sales/summary"));
+    const salesTotals = (await report("sales?by=item")).meta.totals;
+    expect(summary.invoiced.netSales).toBe(salesTotals.net);
+    expect(summary.invoiced.tax).toBe(salesTotals.tax);
+    expect(summary.invoiced.cost).toBe(salesTotals.cost);
+    expect(summary.reconciliation.agrees).toBe(true);
+    expect(summary.orders.processing.count).toBeGreaterThanOrEqual(1);
+    expect(summary.orders.complete.count).toBeGreaterThanOrEqual(1);
+    expect(summary.orders.active.total).toBe(
+      new Decimal(summary.orders.processing.total).plus(summary.orders.complete.total).toFixed(2),
+    );
+    expect(summary.orders.uninvoicedCount).toBeGreaterThanOrEqual(2);
+
+    // `order-sales` report matches summary active total across groupings.
+    const orderSalesReport = await report("order-sales?by=order");
+    expect(orderSalesReport.meta.totals.total).toBe(summary.orders.active.total);
+    expect(orderSalesReport.meta.totals.paid).toBe(summary.orders.active.paid);
+    expect(orderSalesReport.meta.totals.due).toBe(summary.orders.active.due);
+    expect((await report("order-sales?by=dealer")).meta.totals.total).toBe(summary.orders.active.total);
+    expect((await report("order-sales?by=month")).meta.totals.total).toBe(summary.orders.active.total);
+    expect((await report("order-sales?orderStatus=PROCESSING")).meta.totals.total).toBe(
+      summary.orders.processing.total,
+    );
+    // Item-level invoiced sales still includes net_qty.
+    const itemRow = (await report("sales?by=item")).rows[0]!.values;
+    expect(Number(itemRow.net_qty).toFixed(4)).toBe(
+      new Decimal(itemRow.sold!).minus(itemRow.returned!).toFixed(4),
+    );
+    // Stranger sees nothing.
+    const other = await m.ok(stranger.get("/reports/finance-sales/summary"));
+    expect(other.invoiced.netSales).toBe("0.00");
+    expect(other.orders.totalCount).toBe(0);
+  });
+
+  it("includes every ready product with manufacturing cost and profit/loss (no raw materials)", async () => {
+    // Ready product with 0 production batches in the period, with manufacturing cost 200 and stock 10.
+    const idleReady = await m.item("FINISHED_GOOD");
+    await prisma.item.update({
+      where: { id: idleReady.id },
+      data: { defaultCost: "125.50", dealerPrice: "200.00", taxCode: "STD" },
+    });
+    await m.ok(
+      m.admin.post("/inventory/set-stock", {
+        id: randomUUID(),
+        itemId: idleReady.id,
+        quantity: "10",
+        reason: "Stock in ready product",
+      }),
+    );
+
+    const summary = await m.ok(m.accounts.get("/reports/finance-production/summary"));
+    const idleRow = summary.readyProducts.rows.find((row: { id: string }) => row.id === idleReady.id);
+    expect(idleRow).toMatchObject({
+      stockInQty: "10.0000",
+      stockQty: "10.0000",
+      mfgUnitCost: "125.500000",
+      costBasis: "AVERAGE",
+      latestMfgCost: "125.500000",
+      stockInCost: "1255.00",
+      totalMfgCost: "1255.00",
+      dealerPrice: "200.00",
+      unitMargin: "74.50",
+      expectedStockProfit: "745.00",
+    });
+    // Raw materials and packaging never appear in the production summary.
+    expect(summary.readyProducts.rows.every((row: { id: string }) => row.id !== undefined)).toBe(true);
+    const readyReport = await report("ready-products-cost", m.accounts);
+    expect(readyReport.rows.some((row) => row.values.sku === idleReady.sku)).toBe(true);
+    expect(readyReport.meta.totals.total_mfg_cost).toBe(summary.readyProducts.totalMfgCost);
+    expect(readyReport.meta.totals.profit_loss).toBe(summary.readyProducts.profitLoss);
+    // Sales and factory without reports.view cannot open either summary.
+    for (const client of [m.sales, m.store]) {
+      expect((await client.get("/reports/finance-sales/summary")).status).toBe(403);
+      expect((await client.get("/reports/finance-production/summary")).status).toBe(403);
+    }
+    // Stranger company sees zero ready products.
+    const other = await m.ok(stranger.get("/reports/finance-production/summary"));
+    expect(other.readyProducts.rows).toEqual([]);
+  });
+
+  it("hides cost and profit fields when user lacks cost.view and profit.view", async () => {
+    const { companyId } = m;
+    const user = await createTestUser(companyId, "factory");
+    const role = await prisma.role.create({
+      data: {
+        companyId,
+        name: "Production viewer",
+        permissions: ["reports.view", "production.view", "invoices.view"],
+      },
+    });
+    await prisma.membership.updateMany({ where: { companyId, userId: user.id }, data: { roleId: role.id } });
+    const client = await signInAs(user.email);
+    const sales = await m.ok(client.get("/reports/finance-sales/summary"));
+    expect(sales.invoiced.cost).toBeUndefined();
+    expect(sales.invoiced.profit).toBeUndefined();
+    expect(sales.orders).toBeNull();
+    expect(sales.reconciliation).toBeNull();
+    const prod = await m.ok(client.get("/reports/finance-production/summary"));
+    expect(prod.readyProducts.totalMfgCost).toBeUndefined();
+    expect(prod.readyProducts.profitLoss).toBeUndefined();
+    expect(JSON.stringify(prod.readyProducts.rows)).not.toContain("mfgUnitCost");
+    expect(JSON.stringify(prod.readyProducts.rows)).not.toContain("profitLoss");
+  });
+
+  it("handles weighted-average cost jump (200 -> sell 50 -> restock 50 at 250 -> sell 40) without rewriting past profit", async () => {
+    await m.settings({ blockOverdue: false, vatEnabled: false, pricesIncludeVat: false, discountEnabled: false });
+    const item = await m.item("FINISHED_GOOD");
+    await prisma.item.update({
+      where: { id: item.id },
+      data: { defaultCost: "200", dealerPrice: "300" },
+    });
+
+    // 1. Stock in 100 @ 200 = 20,000
+    await m.ok(
+      m.admin.post("/inventory/set-stock", {
+        id: randomUUID(),
+        itemId: item.id,
+        quantity: "100",
+        reason: "Batch 1",
+      }),
+    );
+
+    // 2. Order & deliver 50 @ 300 (revenue 15,000; cost locked at 50 * 200 = 10,000; profit = 5,000)
+    const so1 = await m.ok(
+      m.admin.post("/orders", {
+        id: randomUUID(),
+        date: today(),
+        dealerId: otherDealerId,
+        lines: [{ itemId: item.id, unitId: item.unitId, quantity: "50", unitPrice: "300" }],
+      }),
+    );
+    await m.ok(m.admin.post(`/orders/${so1.id}/submit`));
+    await m.ok(m.admin.post(`/orders/${so1.id}/approve`, { note: "OK" }));
+    const so1Detail = await m.ok(m.admin.get(`/orders/${so1.id}`));
+    // Sales/non-cost API never exposes locked order line cost.
+    expect(JSON.stringify(so1Detail)).not.toMatch(/unitCost|costAmount/);
+    const dc1 = await m.ok(
+      m.admin.post("/deliveries", {
+        id: randomUUID(),
+        orderId: so1.id,
+        date: today(),
+        lines: [{ orderLineId: so1Detail.lines[0].id, quantity: "50" }],
+      }),
+    );
+    await m.ok(m.admin.post(`/deliveries/${dc1.id}/post`));
+
+    // Also place an un-delivered order for 10 @ 300 while cost is still 200 (cost locked at 2,000; profit = 1,000)
+    const so2 = await m.ok(
+      m.admin.post("/orders", {
+        id: randomUUID(),
+        date: today(),
+        dealerId: otherDealerId,
+        lines: [{ itemId: item.id, unitId: item.unitId, quantity: "10", unitPrice: "300" }],
+      }),
+    );
+    await m.ok(m.admin.post(`/orders/${so2.id}/submit`));
+    await m.ok(m.admin.post(`/orders/${so2.id}/approve`, { note: "OK" }));
+
+    // 3. Restock +50 (from 50 remaining on hand -> 100 on hand) at new cost 250
+    // Stock value = (50 * 200) + (50 * 250) = 10,000 + 12,500 = 22,500 -> weighted avg = 225.00
+    await m.ok(
+      m.admin.post("/inventory/set-stock", {
+        id: randomUUID(),
+        itemId: item.id,
+        quantity: "100",
+        unitCost: "250",
+        reason: "Batch 2",
+      }),
+    );
+
+    const mid = await m.ok(m.admin.get(`/reports/finance-production/summary?itemId=${item.id}`));
+    expect(mid.readyProducts.rows[0]).toMatchObject({
+      stockQty: "100.0000",
+      mfgUnitCost: "225.000000",
+      latestMfgCost: "250.000000",
+      costBasis: "AVERAGE",
+      totalMfgCost: "22500.00",
+      soldQty: "60.0000",
+      salesRevenue: "18000.00",
+      // Must stay 12,000 (50*200 + 10*200), NOT 60*250 = 15,000!
+      soldMfgCost: "12000.00",
+      profitLoss: "6000.00",
+    });
+
+    // 4. New order for 40 @ 300 locks weighted average 225 -> cost = 9,000, profit = 3,000
+    await m.ok(
+      m.admin.post("/orders", {
+        id: randomUUID(),
+        date: today(),
+        dealerId: otherDealerId,
+        lines: [{ itemId: item.id, unitId: item.unitId, quantity: "40", unitPrice: "300" }],
+      }),
+    );
+    const after = await m.ok(m.admin.get(`/reports/finance-production/summary?itemId=${item.id}`));
+    expect(after.readyProducts.rows[0]).toMatchObject({
+      soldQty: "100.0000",
+      salesRevenue: "30000.00",
+      // 10,000 + 2,000 + 9,000 = 21,000
+      soldMfgCost: "21000.00",
+      profitLoss: "9000.00",
+    });
   });
 });

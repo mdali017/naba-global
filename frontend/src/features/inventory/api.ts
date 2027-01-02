@@ -25,6 +25,7 @@ export type StockRow = {
   processingQuantity: AmountText;
   value?: AmountText;
   averageCost?: AmountText;
+  defaultCost?: AmountText;
 };
 
 const stockParams = ["search", "type", "categoryId", "low", "sort", "order"];

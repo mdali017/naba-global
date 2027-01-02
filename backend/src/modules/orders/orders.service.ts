@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { fromDate, toDate } from "../../lib/dates.js";
 import { AppError } from "../../lib/errors.js";
-import { costText, Decimal, moneyText, quantityText, sum } from "../../lib/money.js";
+import { costText, Decimal, moneyText, quantityText, roundMoney, sum } from "../../lib/money.js";
 import { pageMeta, toSkipTake } from "../../lib/pagination.js";
 import { type Db, prisma } from "../../lib/prisma.js";
 import { auditChange, type RequestMeta } from "../../services/audit.service.js";
@@ -445,6 +445,33 @@ type PricedDealer = Awaited<ReturnType<typeof priceInput>>["dealer"];
 const termsOf = (dealer: PricedDealer) =>
   dealer.creditMode === "CASH_ONLY" ? 0 : dealer.creditDays;
 
+async function snapshotLineCosts<
+  T extends { itemId: string; quantity: string; factor: string },
+>(db: Db, companyId: string, lines: T[]) {
+  const itemIds = [...new Set(lines.map((line) => line.itemId))];
+  const [stock, items] = await Promise.all([
+    itemStock(db, companyId, itemIds),
+    db.item.findMany({
+      where: { companyId, id: { in: itemIds } },
+      select: { id: true, defaultCost: true },
+    }),
+  ]);
+  const defaults = new Map(items.map((item) => [item.id, new Decimal(item.defaultCost)]));
+  return lines.map((line) => {
+    const current = stock.get(line.itemId);
+    const unit =
+      current && current.quantity.gt(0) && current.value.gt(0)
+        ? current.value.dividedBy(current.quantity)
+        : (defaults.get(line.itemId) ?? new Decimal(0));
+    const stockQty = new Decimal(line.quantity).times(line.factor);
+    return {
+      ...line,
+      unitCost: costText(unit),
+      costAmount: moneyText(roundMoney(stockQty.times(unit))),
+    };
+  });
+}
+
 async function toRow(db: Db, auth: AuthContext, input: OrderInput) {
   const { companyId, userId, assignedOnly } = auth;
   const { dealer, lines, totals } = await priceInput(db, auth, input);
@@ -455,6 +482,7 @@ async function toRow(db: Db, auth: AuthContext, input: OrderInput) {
     const found = await db.membership.count({ where: { companyId, userId: salesExecutiveId } });
     if (found === 0) throw new AppError(422, "VALIDATION_FAILED", "Not a user of this company");
   }
+  const costedLines = await snapshotLineCosts(db, companyId, lines);
   return {
     header: {
       dealerId: dealer.id,
@@ -466,7 +494,7 @@ async function toRow(db: Db, auth: AuthContext, input: OrderInput) {
       note: input.note,
       ...totals,
     },
-    lines,
+    lines: costedLines,
     summary: {
       dealer: dealer.name,
       date: input.date,

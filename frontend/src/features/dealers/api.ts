@@ -1,7 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type { AmountText } from "@/lib/formatters";
 import { recordApi } from "@/lib/record-api";
+import { pickParams } from "@/lib/use-list-params";
 
 export const creditModes = ["LIMITED", "CASH_ONLY", "UNLIMITED"] as const;
 export type CreditMode = (typeof creditModes)[number];
@@ -31,6 +32,22 @@ export type Dealer = {
   isActive: boolean;
   /** Positive: the dealer owes us. Negative: we hold their advance. */
   balance: AmountText;
+  orderCount: number;
+  totalAmount: AmountText;
+  paidAmount: AmountText;
+  dueAmount: AmountText;
+};
+
+export type DealersSummary = {
+  totalDealers: number;
+  activeCount: number;
+  inactiveCount: number;
+  dealersWithDueCount: number;
+  totalOrders: number;
+  totalAmount: AmountText;
+  totalPaid: AmountText;
+  totalDue: AmountText;
+  collectedPercent: AmountText | null;
 };
 
 export type Opening = { amount: AmountText; date: string };
@@ -66,6 +83,22 @@ export const dealersApi = recordApi<Dealer, DealerDetail, DealerInput>("dealers"
   "territoryId",
   "salesExecutiveId",
 ]);
+
+export const useDealersSummary = (params: URLSearchParams) => {
+  const query = pickParams(params, [
+    "search",
+    "status",
+    "division",
+    "district",
+    "territoryId",
+    "salesExecutiveId",
+  ]);
+  return useQuery({
+    queryKey: ["dealers", "summary", query],
+    queryFn: () => api<DealersSummary>(`/dealers/summary?${query}`),
+    placeholderData: keepPreviousData,
+  });
+};
 
 type Place = { code: string; en: string; bn: string };
 export type Division = Place & { districts: Place[] };

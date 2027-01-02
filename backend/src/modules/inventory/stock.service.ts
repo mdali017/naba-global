@@ -22,6 +22,7 @@ type StockRow = {
   shade: string | null;
   unit: string;
   minStock: string;
+  defaultCost: string;
   quantity: string;
   reserved: string;
   value: string;
@@ -34,7 +35,7 @@ const contains = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 /** Every item with what is in stock. One that is switched off only counts while some of it is left. */
 const stockPerItem = ({ companyId }: AuthContext, types: ItemType[], filter = Prisma.empty) => Prisma.sql`
   SELECT i.id, i.sku, i.name, i.type, z.name AS size, h.name AS shade, u.name AS unit,
-         i.min_stock, coalesce(sum(b.quantity), 0) AS quantity,
+         i.min_stock, i.default_cost, coalesce(sum(b.quantity), 0) AS quantity,
          coalesce(sum(b.reserved), 0) AS reserved, coalesce(sum(b.value), 0) AS value
   FROM erp.items i
   JOIN erp.master_values u ON u.id = i.unit_id
@@ -69,6 +70,7 @@ export async function listStock(
     ${search ? Prisma.sql`AND (i.name ILIKE ${contains(search)} OR i.sku ILIKE ${contains(search)})` : Prisma.empty}`;
   const rows = await prisma.$queryRaw<StockRow[]>`
     SELECT id::text, sku, name, type::text, size, shade, unit, min_stock::text AS "minStock",
+           default_cost::text AS "defaultCost",
            quantity::text, reserved::text, value::text, count(*) OVER ()::int AS total
     FROM (${stockPerItem(auth, types, filter)}) stock
     ${low ? Prisma.sql`WHERE ${isLow}` : Prisma.empty}
@@ -111,7 +113,7 @@ export async function listStock(
     }
   }
 
-  const data = rows.map(({ total, quantity, reserved, value, minStock, ...row }) => {
+  const data = rows.map(({ total, quantity, reserved, value, minStock, defaultCost, ...row }) => {
     const stock = {
       quantity: new Decimal(quantity),
       reserved: new Decimal(reserved),
@@ -131,6 +133,7 @@ export async function listStock(
       ...(seesCost(auth) && {
         value: moneyText(stock.value),
         averageCost: costText(averageCost(stock, 0)),
+        defaultCost: costText(defaultCost),
       }),
     };
   });

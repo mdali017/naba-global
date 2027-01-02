@@ -1,7 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type { AmountText } from "@/lib/formatters";
 import { recordApi } from "@/lib/record-api";
+import { pickParams } from "@/lib/use-list-params";
 
 export const itemTypes = ["RAW_MATERIAL", "PACKAGING", "FINISHED_GOOD", "TRADING_GOOD"] as const;
 export type ItemType = (typeof itemTypes)[number];
@@ -66,6 +67,27 @@ export const productsApi = recordApi<Product, ProductDetail, ProductInput>("prod
   "categoryId",
   "brandId",
 ]);
+
+export type ProductsSummary = {
+  totalProducts: number;
+  activeCount: number;
+  inactiveCount: number;
+  inStockCount: number;
+  outOfStockCount: number;
+  lowStockCount: number;
+  dealerStockValue: AmountText;
+  totalCostValue?: AmountText;
+  expectedProfit?: AmountText;
+};
+
+export const useProductsSummary = (params: URLSearchParams) => {
+  const query = pickParams(params, ["search", "type", "categoryId", "brandId", "status"]);
+  return useQuery({
+    queryKey: ["products", "summary", query],
+    queryFn: () => api<ProductsSummary>(`/products/summary?${query}`),
+    placeholderData: keepPreviousData,
+  });
+};
 
 export const usePriceHistory = (id: string) =>
   useQuery({

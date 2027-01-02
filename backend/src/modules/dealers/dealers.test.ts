@@ -96,7 +96,65 @@ describe("dealers", () => {
     expect((await other.delete(`/dealers/${id}`)).status).toBe(404);
     const opening = { amount: "1", date: "2026-12-01" };
     expect((await other.post(`/dealers/${id}/opening-balance`, opening)).status).toBe(404);
+    expect((await admin.get("/dealers")).body.data).toBeDefined();
     expect((await other.get("/dealers")).body.meta.total).toBe(0);
+    expect((await other.get("/dealers/summary")).body.data.totalDealers).toBe(0);
+  });
+
+  it("computes order total, paid, due and /dealers/summary excluding cancelled orders", async () => {
+    const d = await create({ name: "Totals Check Dealer", creditMode: "UNLIMITED" });
+    const unitId = (await admin.post("/masters/unit", { name: `U-${randomUUID().slice(0, 6)}` })).body.data.id;
+    const item = (
+      await admin.post("/products", {
+        sku: `DL-${randomUUID().slice(0, 6)}`,
+        name: "Dealer Test Product",
+        type: "FINISHED_GOOD",
+        unitId,
+        defaultCost: "100",
+        dealerPrice: "200",
+        mrp: "250",
+        minStock: "0",
+      })
+    ).body.data;
+    const cash = (await admin.get("/money-accounts")).body.data[0].id;
+    // Active order: 1,000 total, 400 paid -> 600 due
+    const order = await admin.post("/orders", {
+      id: randomUUID(),
+      date: "2026-12-20",
+      dealerId: d.id,
+      lines: [{ itemId: item.id, unitId, quantity: "5", unitPrice: "200" }],
+      payment: { amount: "400", method: "CASH", accountId: cash },
+    });
+    expect(order.status, JSON.stringify(order.body)).toBe(201);
+    // Cancelled order: must be excluded from totals
+    const cancelled = await admin.post("/orders", {
+      id: randomUUID(),
+      date: "2026-12-21",
+      dealerId: d.id,
+      lines: [{ itemId: item.id, unitId, quantity: "3", unitPrice: "200" }],
+    });
+    expect(cancelled.status).toBe(201);
+    const cancelRes = await admin.post(`/orders/${cancelled.body.data.id}/cancel`, {
+      reason: "Customer changed mind",
+    });
+    expect(cancelRes.status, JSON.stringify(cancelRes.body)).toBe(204);
+
+    expect(await get(d.id)).toMatchObject({
+      orderCount: 1,
+      totalAmount: "1000.00",
+      paidAmount: "400.00",
+      dueAmount: "600.00",
+    });
+    const summary = (await admin.get(`/dealers/summary?search=${d.code}`)).body.data;
+    expect(summary).toMatchObject({
+      totalDealers: 1,
+      dealersWithDueCount: 1,
+      totalOrders: 1,
+      totalAmount: "1000.00",
+      totalPaid: "400.00",
+      totalDue: "600.00",
+      collectedPercent: "40.00",
+    });
   });
 
   it.each([

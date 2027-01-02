@@ -1296,9 +1296,13 @@ model SalesOrderLine {
   /// By hand, by rules, and the share of discounts on the whole order.
   discountAmount Decimal @map("discount_amount") @db.Decimal(18, 2)
   netAmount      Decimal @map("net_amount") @db.Decimal(18, 2)
-  taxCode        String? @map("tax_code")
-  taxRate        Decimal @default(0) @map("tax_rate") @db.Decimal(5, 2)
-  taxAmount      Decimal @map("tax_amount") @db.Decimal(18, 2)
+  taxCode        String?  @map("tax_code")
+  taxRate        Decimal  @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  taxAmount      Decimal  @map("tax_amount") @db.Decimal(18, 2)
+  /// Weighted-average cost per stock unit locked when the order was saved (never exposed without cost.view).
+  unitCost       Decimal? @map("unit_cost") @db.Decimal(18, 6)
+  /// Locked line cost (stock qty * unitCost) so later cost updates never rewrite past order profit.
+  costAmount     Decimal? @map("cost_amount") @db.Decimal(18, 2)
 
   order         SalesOrder     @relation(fields: [companyId, orderId], references: [companyId, id], onDelete: Cascade)
   item          Item           @relation(fields: [companyId, itemId], references: [companyId, id], onDelete: Restrict)

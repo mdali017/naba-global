@@ -77,6 +77,8 @@ const pages: TestPage[] = [
     "/accounts/chart",
     "/accounts/journals",
     "/accounts/closing",
+    "/finance/sales-report",
+    "/finance/production-report",
     "/salary-payments",
     "/salary-payments/new",
     "/salary-payments/payments",
