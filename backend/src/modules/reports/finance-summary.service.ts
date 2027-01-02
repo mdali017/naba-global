@@ -386,3 +386,260 @@ export async function getFinanceProductionSummary(auth: AuthContext, query: Repo
     }),
   };
 }
+
+type AccountNetRow = {
+  id: string;
+  code: string;
+  name: string;
+  system_key: string | null;
+  type: string;
+  debit_minus_credit: string;
+};
+
+type MonthlyNetRow = {
+  month: string;
+  other_income: string;
+  operating_expense: string;
+};
+
+type ExpenseKind = "SALARY" | "OPERATING" | "COMMISSION" | "ADJUSTMENT";
+
+const salesIncomeKeys = new Set(["sales", "salesReturns", "salesDiscounts", "transportIncome"]);
+
+/**
+ * Net Profit summary combining:
+ *   Order-based Sales Profit (Processing + Complete, net ex-VAT minus production cost)
+ *   + Other income (4400-4899, 4900)
+ *   - Operating expenses from journal lines (Office rent/party/etc., Salaries 6000, Commissions 6100,
+ *     Bank charges 6800, Other expenses 6900, Stock losses 5200, Purchase differences 5300).
+ * Excludes `costOfSales` (5000) to avoid double counting with Sales profit, and reports
+ * `productionCosts` (5100) separately as an informational note.
+ */
+export async function getFinanceNetProfitSummary(auth: AuthContext, query: ReportQuery) {
+  const { companyId, permissions } = auth;
+  if (!permissions.includes("accounts.view")) {
+    throw new AppError(403, "FORBIDDEN", "Needs permission accounts.view");
+  }
+  if (!permissions.includes("profit.view")) {
+    throw new AppError(403, "FORBIDDEN", "Needs permission profit.view");
+  }
+  const seesOrders = permissions.includes("orders.view");
+  const seesInvoices = permissions.includes("invoices.view");
+  if (!seesOrders && !seesInvoices) {
+    throw new AppError(403, "FORBIDDEN", "Needs permission orders.view or invoices.view");
+  }
+
+  const chart = chartMonths(query.from, query.to);
+  const chartQuery: ReportQuery = { ...query, from: chart.chartFrom, to: chart.chartTo };
+
+  const [periodOrders, chartOrders, periodAccounts, monthlyLedger] = await Promise.all([
+    seesOrders ? loadEnrichedOrders(auth, { from: query.from, to: query.to }) : undefined,
+    seesOrders ? loadEnrichedOrders(auth, { from: chart.chartFrom, to: chart.chartTo }) : undefined,
+    prisma.$queryRaw<AccountNetRow[]>`
+      SELECT
+        a.id::text AS id,
+        a.code,
+        a.name,
+        a.system_key,
+        a.type::text AS type,
+        coalesce(sum(l.debit - l.credit), 0)::text AS debit_minus_credit
+      FROM erp.journal_lines l
+      JOIN erp.journal_entries e ON e.company_id = l.company_id AND e.id = l.entry_id
+      JOIN erp.accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+      WHERE l.company_id = ${companyId}::uuid
+        AND a.type IN ('INCOME', 'EXPENSE')
+        AND ${between(sql`e.date`, query)}
+      GROUP BY a.id, a.code, a.name, a.system_key, a.type
+      ORDER BY a.code ASC`,
+    prisma.$queryRaw<MonthlyNetRow[]>`
+      SELECT
+        date_trunc('month', e.date)::date::text AS month,
+        coalesce(sum(l.credit - l.debit) FILTER (
+          WHERE a.type = 'INCOME'
+            AND (a.system_key IS NULL OR a.system_key = 'otherIncome')
+        ), 0)::text AS other_income,
+        coalesce(sum(l.debit - l.credit) FILTER (
+          WHERE a.type = 'EXPENSE'
+            AND (a.system_key IS NULL OR a.system_key NOT IN ('costOfSales', 'productionCosts'))
+        ), 0)::text AS operating_expense
+      FROM erp.journal_lines l
+      JOIN erp.journal_entries e ON e.company_id = l.company_id AND e.id = l.entry_id
+      JOIN erp.accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+      WHERE l.company_id = ${companyId}::uuid
+        AND a.type IN ('INCOME', 'EXPENSE')
+        AND ${between(sql`e.date`, chartQuery)}
+      GROUP BY date_trunc('month', e.date)::date`,
+  ]);
+
+  const allItemIds = [
+    ...new Set([
+      ...(periodOrders ?? []).flatMap((o) => o.lines.map((l) => l.itemId)),
+      ...(chartOrders ?? []).flatMap((o) => o.lines.map((l) => l.itemId)),
+    ]),
+  ];
+  const fallbackCosts = seesOrders
+    ? await loadItemFallbackCosts(companyId, allItemIds)
+    : new Map<string, Decimal>();
+
+  const orderProfit = periodOrders ? computeOrderProfit(periodOrders, fallbackCosts) : null;
+
+  let booksNetSales = new Decimal(0);
+  let booksCogs = new Decimal(0);
+  let productionOverhead = new Decimal(0);
+  let otherIncome = new Decimal(0);
+  let salariesTotal = new Decimal(0);
+  let commissionsTotal = new Decimal(0);
+  let officeExpensesTotal = new Decimal(0);
+  let adjustmentsTotal = new Decimal(0);
+
+  const rawExpenseRows: {
+    accountId: string;
+    code: string;
+    name: string;
+    systemKey: string | null;
+    kind: ExpenseKind;
+    amount: Decimal;
+  }[] = [];
+  const otherIncomeRows: {
+    accountId: string;
+    code: string;
+    name: string;
+    systemKey: string | null;
+    amount: string;
+  }[] = [];
+
+  for (const row of periodAccounts) {
+    const netDebit = new Decimal(row.debit_minus_credit);
+    if (netDebit.isZero()) continue;
+    if (row.type === "INCOME") {
+      const creditNet = netDebit.negated();
+      if (row.system_key && salesIncomeKeys.has(row.system_key)) {
+        booksNetSales = booksNetSales.plus(creditNet);
+      } else {
+        otherIncome = otherIncome.plus(creditNet);
+        otherIncomeRows.push({
+          accountId: row.id,
+          code: row.code,
+          name: row.name,
+          systemKey: row.system_key,
+          amount: moneyText(creditNet),
+        });
+      }
+      continue;
+    }
+
+    // EXPENSE
+    if (row.system_key === "costOfSales") {
+      booksCogs = booksCogs.plus(netDebit);
+      continue;
+    }
+    if (row.system_key === "productionCosts") {
+      productionOverhead = productionOverhead.plus(netDebit);
+      continue;
+    }
+    let kind: ExpenseKind = "OPERATING";
+    if (row.system_key === "salaries") {
+      kind = "SALARY";
+      salariesTotal = salariesTotal.plus(netDebit);
+    } else if (row.system_key === "commissions") {
+      kind = "COMMISSION";
+      commissionsTotal = commissionsTotal.plus(netDebit);
+    } else if (row.system_key === "stockLosses" || row.system_key === "purchaseDifferences") {
+      kind = "ADJUSTMENT";
+      adjustmentsTotal = adjustmentsTotal.plus(netDebit);
+    } else {
+      officeExpensesTotal = officeExpensesTotal.plus(netDebit);
+    }
+    rawExpenseRows.push({
+      accountId: row.id,
+      code: row.code,
+      name: row.name,
+      systemKey: row.system_key,
+      kind,
+      amount: netDebit,
+    });
+  }
+
+  const totalExpenses = salariesTotal
+    .plus(commissionsTotal)
+    .plus(officeExpensesTotal)
+    .plus(adjustmentsTotal);
+
+  const salesRevenue = orderProfit ? orderProfit.revenue : booksNetSales;
+  const productionCost = orderProfit ? orderProfit.cost : booksCogs;
+  const salesProfit = orderProfit ? orderProfit.profit : booksNetSales.minus(booksCogs);
+  const netProfit = salesProfit.plus(otherIncome).minus(totalExpenses);
+  const booksGrossProfit = booksNetSales.minus(booksCogs);
+  const booksNetProfit = booksGrossProfit.plus(otherIncome).minus(totalExpenses);
+
+  const expenseRows = rawExpenseRows
+    .sort((a, b) => b.amount.comparedTo(a.amount))
+    .map((row) => ({
+      accountId: row.accountId,
+      code: row.code,
+      name: row.name,
+      systemKey: row.systemKey,
+      kind: row.kind,
+      amount: moneyText(row.amount),
+      sharePercent: pct(row.amount, totalExpenses),
+    }));
+
+  // Monthly trend combining order-based sales profit with ledger income/expenses.
+  const orderMonthProfit = new Map<string, Decimal>();
+  for (const order of chartOrders ?? []) {
+    if (order.displayStatus === "CANCELLED") continue;
+    const month = `${order.date.slice(0, 7)}-01`;
+    let orderCost = new Decimal(0);
+    for (const line of order.lines) {
+      const fallback = fallbackCosts.get(line.itemId) ?? new Decimal(0);
+      orderCost = orderCost.plus(costOfOrderLine(order, line, fallback));
+    }
+    orderMonthProfit.set(
+      month,
+      (orderMonthProfit.get(month) ?? new Decimal(0)).plus(order.net.minus(orderCost)),
+    );
+  }
+  const ledgerMonthMap = new Map(monthlyLedger.map((entry) => [entry.month, entry]));
+
+  return {
+    period: { from: query.from, to: query.to },
+    chartPeriod: { from: chart.chartFrom, to: chart.chartTo, truncated: chart.truncated },
+    basis: seesOrders ? ("ORDERS" as const) : ("BOOKS" as const),
+    salesRevenue: moneyText(salesRevenue),
+    productionCost: moneyText(productionCost),
+    salesProfit: moneyText(salesProfit),
+    salesMarginPercent: pct(salesProfit, salesRevenue),
+    orderedQty: quantityText(orderProfit?.totalQty ?? 0),
+    otherIncome: moneyText(otherIncome),
+    salariesTotal: moneyText(salariesTotal),
+    officeExpensesTotal: moneyText(officeExpensesTotal),
+    commissionsTotal: moneyText(commissionsTotal),
+    adjustmentsTotal: moneyText(adjustmentsTotal),
+    totalExpenses: moneyText(totalExpenses),
+    netProfit: moneyText(netProfit),
+    netMarginPercent: pct(netProfit, salesRevenue),
+    productionOverhead: moneyText(productionOverhead),
+    ...(seesInvoices && {
+      books: {
+        netSales: moneyText(booksNetSales),
+        costOfSales: moneyText(booksCogs),
+        grossProfit: moneyText(booksGrossProfit),
+        netProfit: moneyText(booksNetProfit),
+      },
+    }),
+    expenseRows,
+    otherIncomeRows,
+    monthly: chart.months.map((month) => {
+      const lm = ledgerMonthMap.get(month);
+      const sp = orderMonthProfit.get(month) ?? new Decimal(0);
+      const oi = new Decimal(lm?.other_income ?? 0);
+      const exp = new Decimal(lm?.operating_expense ?? 0);
+      return {
+        month,
+        salesProfit: moneyText(sp),
+        expenses: moneyText(exp),
+        netProfit: moneyText(sp.plus(oi).minus(exp)),
+      };
+    }),
+  };
+}

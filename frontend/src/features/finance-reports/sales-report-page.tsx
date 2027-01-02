@@ -195,6 +195,26 @@ function SalesSummaryBody({ data }: { data: FinanceSalesSummary }) {
 
   const cards = orders
     ? [
+        ...(orders.profit !== undefined
+          ? [
+              {
+                label: salesT("salesProfit"),
+                value: format.money(orders.profit),
+                note:
+                  orders.cost !== undefined
+                    ? salesT("profitNote", {
+                        qty: format.number(orders.totalQty),
+                        cost: format.money(orders.cost),
+                      })
+                    : orders.marginPercent != null
+                      ? salesT("profitMarginNote", {
+                          percent: format.number(orders.marginPercent),
+                          qty: format.number(orders.totalQty),
+                        })
+                      : salesT("noMargin"),
+              },
+            ]
+          : []),
         {
           label: salesT("activeOrderSales"),
           value: format.money(orders.active.total),
@@ -217,26 +237,6 @@ function SalesSummaryBody({ data }: { data: FinanceSalesSummary }) {
           value: format.money(orders.active.due),
           note: salesT("processingCount", { count: format.number(orders.processing.count) }),
         },
-        ...(orders.profit !== undefined
-          ? [
-              {
-                label: salesT("salesProfit"),
-                value: format.money(orders.profit),
-                note:
-                  orders.cost !== undefined
-                    ? salesT("profitNote", {
-                        qty: format.number(orders.totalQty),
-                        cost: format.money(orders.cost),
-                      })
-                    : orders.marginPercent != null
-                      ? salesT("profitMarginNote", {
-                          percent: format.number(orders.marginPercent),
-                          qty: format.number(orders.totalQty),
-                        })
-                      : salesT("noMargin"),
-              },
-            ]
-          : []),
         {
           label: salesT("ordersCancelled"),
           value: format.money(orders.cancelled.total),

@@ -7,10 +7,18 @@ import { type Db, prisma } from "../../lib/prisma.js";
 import { auditChange, type RequestMeta } from "../../services/audit.service.js";
 import { createOnce, documentNotFound, lockDocument } from "../../services/document.service.js";
 import { postJournal, reverseSource } from "../../services/ledger.service.js";
+import { takeNumber } from "../../services/sequence.service.js";
 import type { AuthContext } from "../auth/auth.repository.js";
 import { lockEmployee } from "../employees/employees.repository.js";
+import { assertMoneyAccount } from "../money-accounts/check-account.js";
+import { randomUUID } from "node:crypto";
 import { payoutFields, presentPayout } from "./payout-fields.js";
-import type { ListSalariesQuery, NewSalaryInput, SalaryInput } from "./salaries.schema.js";
+import type {
+  ListSalariesQuery,
+  NewDirectSalaryInput,
+  NewSalaryInput,
+  SalaryInput,
+} from "./salaries.schema.js";
 
 const kind = "salary";
 
@@ -280,5 +288,96 @@ export async function reverseSalary(
       before: { name: salary.number },
       reason,
     });
+  });
+}
+
+/**
+ * Adds a salary and immediately books it as an expense of that month (status = POSTED),
+ * with an optional immediate payment so no separate Draft -> Post step is needed.
+ */
+export function createDirectSalary(
+  auth: AuthContext,
+  { id, payment, ...input }: NewDirectSalaryInput,
+  meta: RequestMeta,
+) {
+  const { companyId, userId } = auth;
+  return createOnce(kind, auth, meta, id, async (tx, number) => {
+    await lockEmployee(tx, companyId, input.employeeId);
+    const summary = await check(tx, companyId, input, id);
+    const toPay = new Decimal(input.payable).minus(input.deduction).minus(input.advanceUsed);
+    if (payment && new Decimal(payment.amount).gt(toPay)) {
+      throw new AppError(409, "EXCEEDS_DUE", "More than what is still open", {
+        open: moneyText(toPay),
+      });
+    }
+    if (payment) await assertMoneyAccount(tx, companyId, payment);
+
+    await tx.salary.create({
+      data: {
+        ...input,
+        id,
+        companyId,
+        number,
+        month: monthStart(input.month),
+        status: "POSTED",
+        createdBy: userId,
+      },
+    });
+
+    const [year = 0, monthNumber = 0] = input.month.split("-").map(Number);
+    const lastDay = fromDate(new Date(Date.UTC(year, monthNumber, 0)));
+    const postDate = lastDay < today() ? lastDay : today();
+    await postJournal(tx, auth, {
+      date: postDate,
+      sourceType: kind,
+      sourceId: id,
+      sourceNumber: number,
+      event: "post",
+      description: `${summary.employee}, ${input.month}`,
+      lines: [
+        { account: "salaries", debit: new Decimal(input.payable).minus(input.deduction) },
+        { account: "employeeAdvances", credit: new Decimal(input.advanceUsed) },
+        { account: "salariesPayable", credit: toPay },
+      ],
+    });
+
+    if (payment) {
+      const payId = randomUUID();
+      const payDate = payment.date ?? today();
+      const payNumber = await takeNumber(tx, companyId, "salaryPayment");
+      await tx.salaryPayment.create({
+        data: {
+          id: payId,
+          companyId,
+          number: payNumber,
+          employeeId: input.employeeId,
+          salaryId: id,
+          date: toDate(payDate),
+          amount: moneyText(payment.amount),
+          method: payment.method,
+          accountId: payment.accountId,
+          reference: payment.reference ?? null,
+          createdBy: userId,
+        },
+      });
+      await postJournal(tx, auth, {
+        date: payDate,
+        sourceType: "salaryPayment",
+        sourceId: payId,
+        sourceNumber: payNumber,
+        event: "post",
+        description: summary.employee,
+        lines: [
+          { account: "salariesPayable", debit: new Decimal(payment.amount) },
+          { accountId: payment.accountId, credit: new Decimal(payment.amount) },
+        ],
+      });
+    }
+
+    return {
+      ...summary,
+      status: "POSTED",
+      ...(payment && { paid: moneyText(payment.amount) }),
+    };
   });
 }

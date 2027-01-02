@@ -118,10 +118,68 @@ export type FinanceProductionSummary = {
   }[];
 };
 
+export type NetProfitExpenseRow = {
+  accountId: string;
+  code: string;
+  name: string;
+  systemKey: string | null;
+  kind: "SALARY" | "OPERATING" | "COMMISSION" | "ADJUSTMENT";
+  amount: AmountText;
+  sharePercent: AmountText | null;
+};
+
+export type FinanceNetProfitSummary = {
+  period: { from: string; to: string };
+  chartPeriod: { from: string; to: string; truncated: boolean };
+  basis: "ORDERS" | "BOOKS";
+  salesRevenue: AmountText;
+  productionCost: AmountText;
+  salesProfit: AmountText;
+  salesMarginPercent: AmountText | null;
+  orderedQty: AmountText;
+  otherIncome: AmountText;
+  salariesTotal: AmountText;
+  officeExpensesTotal: AmountText;
+  commissionsTotal: AmountText;
+  adjustmentsTotal: AmountText;
+  totalExpenses: AmountText;
+  netProfit: AmountText;
+  netMarginPercent: AmountText | null;
+  productionOverhead: AmountText;
+  books?: {
+    netSales: AmountText;
+    costOfSales: AmountText;
+    grossProfit: AmountText;
+    netProfit: AmountText;
+  };
+  expenseRows: NetProfitExpenseRow[];
+  otherIncomeRows: {
+    accountId: string;
+    code: string;
+    name: string;
+    systemKey: string | null;
+    amount: AmountText;
+  }[];
+  monthly: {
+    month: string;
+    salesProfit: AmountText;
+    expenses: AmountText;
+    netProfit: AmountText;
+  }[];
+};
+
 export function useFinanceSalesSummary(query: string) {
   return useQuery({
     queryKey: ["reports", "finance-sales", "summary", query],
     queryFn: () => api<FinanceSalesSummary>(`/reports/finance-sales/summary?${query}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useFinanceNetProfitSummary(query: string) {
+  return useQuery({
+    queryKey: ["reports", "finance-net-profit", "summary", query],
+    queryFn: () => api<FinanceNetProfitSummary>(`/reports/finance-net-profit/summary?${query}`),
     placeholderData: keepPreviousData,
   });
 }

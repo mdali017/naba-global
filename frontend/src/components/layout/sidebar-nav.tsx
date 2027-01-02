@@ -56,6 +56,9 @@ function SidebarNavContent({ collapsed = false, onExpand, onNavigate }: SidebarN
     ...group,
     active: group.links.some((link) => isActivePath(pathname, link.href, typeParam)),
   }));
+  const inventoryAnchor: NavLabel = groups.some((group) => group.label === "finance")
+    ? "finance"
+    : "sales";
   // One group at a time, so the menu stays short: the one with the current page, or the chosen one.
   const openGroup =
     chosen?.on === currentKey ? chosen.group : groups.find(({ active }) => active)?.label;
@@ -91,7 +94,7 @@ function SidebarNavContent({ collapsed = false, onExpand, onNavigate }: SidebarN
           const Icon = group.icon;
           const inventoryActive =
             showInventoryAfterSales &&
-            group.label === "sales" &&
+            group.label === inventoryAnchor &&
             isActivePath(pathname, inventoryLink.href, typeParam);
           const InventoryIcon = inventoryLink.icon;
 
@@ -150,7 +153,7 @@ function SidebarNavContent({ collapsed = false, onExpand, onNavigate }: SidebarN
                   </ul>
                 )}
               </li>
-              {showInventoryAfterSales && group.label === "sales" && (
+              {showInventoryAfterSales && group.label === inventoryAnchor && (
                 <li>
                   <Link
                     href={inventoryLink.href}

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { DocumentStatus } from "@/components/shared/document-status-badge";
 import type { PaymentMethod } from "@/features/money-accounts/payment-methods";
 import { api } from "@/lib/api-client";
@@ -69,5 +69,51 @@ export type Person = Employee & {
   /** What this person had in advance and still has to work off. */
   advance: AmountText;
 };
+export type DirectSalaryInput = SalaryInput & {
+  id: string;
+  payment?: {
+    date?: string;
+    amount: string;
+    method: PaymentMethod;
+    accountId: string;
+    reference: string | null;
+  };
+};
+
 export const usePeople = () =>
   useQuery({ queryKey: ["salaries", "people"], queryFn: () => api<Person[]>("/salaries/people") });
+
+const refreshSalaryRelated = (queryClient: ReturnType<typeof useQueryClient>) => {
+  for (const key of ["salaries", "salary-payments", "money-accounts", "accounts", "reports", "dashboard"]) {
+    queryClient.invalidateQueries({ queryKey: [key] });
+  }
+};
+
+export const useCreateDirectSalary = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: DirectSalaryInput) =>
+      api<{ id: string; number: string }>("/salaries/direct", { method: "POST", body }),
+    onSuccess: () => refreshSalaryRelated(queryClient),
+  });
+};
+
+export const usePaySalary = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      salaryId,
+      ...body
+    }: {
+      salaryId: string;
+      id: string;
+      date: string;
+      amount: string;
+      method: PaymentMethod;
+      accountId: string;
+      reference: string | null;
+    }) =>
+      api<{ id: string; number: string }>(`/salaries/${salaryId}/pay`, { method: "POST", body }),
+    onSuccess: () => refreshSalaryRelated(queryClient),
+  });
+};

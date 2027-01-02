@@ -140,7 +140,7 @@ const lists = [
   "/goods-receipts/returns", "/supplier-bills", "/supplier-payments", "/accounts",
   "/accounts/journals", "/accounts/book", "/employees", "/salary-payments",
   "/salary-payments/payments", "/users", "/audit-log", "/reports/sales", "/reports/stock",
-  "/finance/sales-report", "/finance/production-report",
+  "/finance/expenses", "/finance/sales-report", "/finance/net-profit", "/finance/production-report",
 ];
 
 test.describe("filters", () => {

@@ -666,4 +666,70 @@ describe("finance sales and production report summaries", () => {
       profitLoss: "9000.00",
     });
   });
+
+  it("seeds office expense categories, posts quick expenses, and computes net profit with salaries without double counting", async () => {
+    const categories = await m.ok(m.admin.get("/accounts/expenses/categories"));
+    const rent = categories.find((c: { name: string }) => c.name === "Office rent");
+    const party = categories.find((c: { name: string }) => c.name === "Office party");
+    expect(rent).toBeTruthy();
+    expect(party).toBeTruthy();
+
+    // Custom category creation
+    const repair = await m.ok(
+      m.admin.post("/accounts/expenses/categories", { name: "Office repairs" }),
+    );
+    expect(repair.name).toBe("Office repairs");
+
+    // Quick expense posts immediately and reduces cash
+    const before = await m.ok(m.admin.get("/reports/finance-net-profit/summary"));
+    await m.ok(
+      m.admin.post("/accounts/expenses", {
+        id: randomUUID(),
+        date: today(),
+        categoryAccountId: rent.id,
+        accountId: m.cash,
+        amount: "1200",
+        title: "January office rent",
+      }),
+    );
+    await m.ok(
+      m.admin.post("/accounts/expenses", {
+        id: randomUUID(),
+        date: today(),
+        categoryAccountId: party.id,
+        accountId: m.cash,
+        amount: "300",
+        title: "Team lunch party",
+      }),
+    );
+
+    // Blocking Salaries / Cost of Sales control accounts from quick expense
+    const salariesAcc = await prisma.account.findFirstOrThrow({
+      where: { companyId: m.companyId, systemKey: "salaries" },
+    });
+    const blocked = await m.admin.post("/accounts/expenses", {
+      id: randomUUID(),
+      date: today(),
+      categoryAccountId: salariesAcc.id,
+      accountId: m.cash,
+      amount: "500",
+      title: "Should fail",
+    });
+    expect(blocked.status).toBe(422);
+
+    const after = await m.ok(m.admin.get("/reports/finance-net-profit/summary"));
+    expect(new Decimal(after.officeExpensesTotal).minus(before.officeExpensesTotal).toFixed(2)).toBe("1500.00");
+    expect(new Decimal(after.totalExpenses).minus(before.totalExpenses).toFixed(2)).toBe("1500.00");
+    expect(new Decimal(after.netProfit).minus(before.netProfit).toFixed(2)).toBe("-1500.00");
+    expect(
+      after.expenseRows.some((row: { name: string; amount: string }) => row.name === "Office rent" && row.amount === "1200.00"),
+    ).toBe(true);
+    expect(
+      after.expenseRows.some((row: { name: string; amount: string }) => row.name === "Office party" && row.amount === "300.00"),
+    ).toBe(true);
+
+    // Sales role lacks reports.view/accounts.view/profit.view -> 403
+    expect((await m.sales.get("/reports/finance-net-profit/summary")).status).toBe(403);
+    expect((await m.sales.get("/accounts/expenses/categories")).status).toBe(403);
+  });
 });

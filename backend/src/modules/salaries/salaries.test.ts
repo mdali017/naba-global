@@ -133,4 +133,41 @@ describe("salaries", () => {
     const foreign = salary(await newEmployee("Other Test"), "1");
     expect((await stranger.post("/salaries", foreign)).status).toBe(422);
   });
+
+  it("adds a salary directly as posted with an optional immediate payment", async () => {
+    const emp = await newEmployee("Direct Salary Emp");
+    const before = await balances();
+    const id = randomUUID();
+    const created = await m.ok(
+      m.accounts.post("/salaries/direct", {
+        ...salary(emp, "5000", { id }),
+        payment: { date: today(), amount: "2000", method: "CASH", accountId: m.cash },
+      }),
+    );
+    expect(created.id).toBe(id);
+
+    const detail = await m.ok(m.accounts.get(`/salaries/${id}`));
+    expect(detail).toMatchObject({
+      status: "POSTED",
+      toPay: "5000.00",
+      paid: "2000.00",
+      open: "3000.00",
+    });
+    expect(detail.payments).toHaveLength(1);
+
+    const after = await balances();
+    expect(after.expense - before.expense).toBe(5000);
+    expect(after.toPay - before.toPay).toBe(3000);
+    expect(before.cash - after.cash).toBe(2000);
+
+    // Rejects paying more than toPay
+    const bad = await m.accounts.post("/salaries/direct", {
+      ...salary(await newEmployee("Overpay Emp"), "1000"),
+      payment: { date: today(), amount: "1001", method: "CASH", accountId: m.cash },
+    });
+    expect(bad.status).toBe(409);
+
+    // Sales role lacks salaryPayments permissions
+    expect((await m.sales.post("/salaries/direct", salary(emp, "1000"))).status).toBe(403);
+  });
 });

@@ -13,6 +13,8 @@ import {
   type ListPayoutsQuery,
   listPayoutsSchema,
   listSalariesSchema,
+  type NewDirectSalaryInput,
+  newDirectSalarySchema,
   newSalarySchema,
   type PayoutInput,
   payoutSchema,
@@ -29,6 +31,20 @@ salariesRoutes.use(authenticate);
 salariesRoutes.get("/people", view, async (req, res) => {
   res.json({ data: await service.listPeople(prisma, currentAuth(req).companyId) });
 });
+salariesRoutes.post(
+  "/direct",
+  requirePermission("salaryPayments.create"),
+  post,
+  validateBody(newDirectSalarySchema),
+  async (req, res) => {
+    const data = await service.createDirectSalary(
+      currentAuth(req),
+      req.body as NewDirectSalaryInput,
+      requestMeta(req),
+    );
+    res.status(201).json({ data });
+  },
+);
 addDocumentRoutes(salariesRoutes, {
   permissions: { view: "salaryPayments.view", create: "salaryPayments.create" },
   schemas: { list: listSalariesSchema, create: newSalarySchema, update: salarySchema },

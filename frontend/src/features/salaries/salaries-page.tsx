@@ -1,19 +1,30 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import Decimal from "decimal.js";
+import { Banknote, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { DocumentList } from "@/components/shared/document-list";
-import { DocumentStatusBadge } from "@/components/shared/document-status-badge";
 import { PageHeader } from "@/components/shared/page-header";
+import { RowActions } from "@/components/shared/row-actions";
 import { TwoLines } from "@/components/shared/two-lines";
-import { ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/select-field";
 import { useSession } from "@/lib/session-context";
 import { useFormatters } from "@/lib/use-formatters";
 import { useListParams } from "@/lib/use-list-params";
-import { salariesApi, usePeople } from "./api";
+import { salariesApi, type Salary, usePeople } from "./api";
 import { useMonthOptions } from "./months";
 import { SalariesTabs } from "./salaries-tabs";
+import {
+  NewSalaryModal,
+  PaySalaryModal,
+  SalaryStatusBadge,
+  ViewSalaryModal,
+} from "./salary-modals";
+
+const iconButtonClass =
+  "inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-text transition-colors hover:bg-surface-hover disabled:opacity-60 lg:size-9";
 
 export function SalariesPage() {
   const t = useTranslations("Salaries");
@@ -28,17 +39,24 @@ export function SalariesPage() {
   const [params, change] = list;
   const { data: people = [] } = usePeople();
   const all = { value: "", label: listT("all") };
+  const mayCreate =
+    permissions.includes("salaryPayments.create") && permissions.includes("salaryPayments.post");
+  const mayPay = permissions.includes("salaryPayments.post");
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [paying, setPaying] = useState<Salary | null>(null);
 
   return (
     <>
       <PageHeader
         title={navT("salaryPayments")}
         actions={
-          permissions.includes("salaryPayments.create") && (
-            <ButtonLink href="/salary-payments/new" className="w-full sm:w-auto">
+          mayCreate && (
+            <Button onClick={() => setCreateOpen(true)} className="w-full sm:w-auto">
               <Plus aria-hidden className="size-4" />
               {t("add")}
-            </ButtonLink>
+            </Button>
           )
         }
       />
@@ -63,7 +81,7 @@ export function SalariesPage() {
           {
             key: "status",
             header: usersT("status"),
-            cell: (row) => <DocumentStatusBadge status={row.status} />,
+            cell: (row) => <SalaryStatusBadge row={row} />,
           },
           {
             key: "toPay",
@@ -72,18 +90,52 @@ export function SalariesPage() {
             cell: (row) => format.money(row.toPay),
           },
           {
+            key: "paid",
+            header: t("paid"),
+            align: "end",
+            cell: (row) =>
+              row.status === "POSTED" ? (
+                <span className={new Decimal(row.paid).gt(0) ? "text-success" : undefined}>
+                  {format.money(row.paid)}
+                </span>
+              ) : (
+                "–"
+              ),
+          },
+          {
             key: "open",
             header: t("open"),
             align: "end",
-            cell: (row) => (row.status === "POSTED" ? format.money(row.open) : "–"),
+            cell: (row) =>
+              row.status === "POSTED" ? (
+                <span className={new Decimal(row.open).gt(0) ? "text-danger" : undefined}>
+                  {format.money(row.open)}
+                </span>
+              ) : (
+                "–"
+              ),
           },
         ]}
         hrefOf={(row) => `/salary-payments/${row.id}`}
-        editHrefOf={(row) =>
-          row.status === "DRAFT" && permissions.includes("salaryPayments.create")
-            ? `/salary-payments/${row.id}/edit`
-            : null
-        }
+        actionsOf={(row) => (
+          <RowActions
+            name={row.number}
+            onView={() => setViewingId(row.id)}
+            extra={
+              mayPay && row.status === "POSTED" && new Decimal(row.open).gt(0) ? (
+                <button
+                  type="button"
+                  className={iconButtonClass}
+                  aria-label={`${t("pay")} ${row.number}`}
+                  title={t("pay")}
+                  onClick={() => setPaying(row)}
+                >
+                  <Banknote aria-hidden className="size-4" />
+                </button>
+              ) : undefined
+            }
+          />
+        )}
         filterNames={["employeeId", "month"]}
         filters={
           <>
@@ -102,6 +154,22 @@ export function SalariesPage() {
           </>
         }
       />
+      {createOpen && <NewSalaryModal onClose={() => setCreateOpen(false)} />}
+      {viewingId && (
+        <ViewSalaryModal
+          id={viewingId}
+          onClose={() => setViewingId(null)}
+          onPay={
+            mayPay
+              ? (salary) => {
+                  setViewingId(null);
+                  setPaying(salary);
+                }
+              : undefined
+          }
+        />
+      )}
+      {paying && <PaySalaryModal salary={paying} onClose={() => setPaying(null)} />}
     </>
   );
 }

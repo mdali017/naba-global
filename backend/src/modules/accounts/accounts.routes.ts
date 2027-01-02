@@ -22,6 +22,7 @@ import {
 } from "./accounts.schema.js";
 import * as books from "./books.service.js";
 import * as closing from "./closing.service.js";
+import * as expenses from "./expenses.service.js";
 import * as vouchers from "./vouchers.service.js";
 
 export const accountsRoutes = Router();
@@ -75,6 +76,37 @@ router.post("/closing", approve, validateBody(closeSchema), async (req, res) => 
   await closing.closeBooks(currentAuth(req), req.body as CloseInput, requestMeta(req));
   res.status(204).end();
 });
+
+router.get("/expenses/categories", view, async (req, res) => {
+  res.json({ data: await expenses.listExpenseCategories(currentAuth(req)) });
+});
+router.post(
+  "/expenses/categories",
+  requirePermission("accounts.create"),
+  validateBody(expenses.quickCategorySchema),
+  async (req, res) => {
+    const data = await expenses.createExpenseCategory(
+      currentAuth(req),
+      req.body as expenses.QuickCategoryInput,
+      requestMeta(req),
+    );
+    res.status(201).json({ data });
+  },
+);
+router.post(
+  "/expenses",
+  requirePermission("accounts.create"),
+  requirePermission("accounts.post"),
+  validateBody(expenses.quickExpenseSchema),
+  async (req, res) => {
+    const data = await expenses.createQuickExpense(
+      currentAuth(req),
+      req.body as expenses.QuickExpenseInput,
+      requestMeta(req),
+    );
+    res.status(201).json({ data });
+  },
+);
 
 const entries = Router();
 addDocumentRoutes(entries, {

@@ -20,6 +20,18 @@ export const salarySchema = z.object({
 });
 export const newSalarySchema = salarySchema.extend({ id: newId });
 
+export const directSalaryPaymentSchema = z.object({
+  date: pastDaySchema.optional(),
+  amount: positiveMoneySchema,
+  method: z.enum(PaymentMethod),
+  accountId: z.uuid(),
+  reference: optionalText(100),
+});
+
+export const newDirectSalarySchema = newSalarySchema.extend({
+  payment: directSalaryPaymentSchema.optional(),
+});
+
 const order = z.enum(["asc", "desc"]).default("desc");
 
 export const listSalariesSchema = z.object({
@@ -57,6 +69,7 @@ export const listPayoutsSchema = z.object({
 
 export type SalaryInput = z.infer<typeof salarySchema>;
 export type NewSalaryInput = z.infer<typeof newSalarySchema>;
+export type NewDirectSalaryInput = z.infer<typeof newDirectSalarySchema>;
 export type ListSalariesQuery = z.infer<typeof listSalariesSchema>;
 export type PayoutInput = z.infer<typeof payoutSchema>;
 export type AdvanceInput = z.infer<typeof advanceSchema>;

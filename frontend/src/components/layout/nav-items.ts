@@ -88,6 +88,31 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
+    label: "finance",
+    icon: Landmark,
+    links: [
+      {
+        label: "expenses",
+        href: "/finance/expenses",
+        phase: "M4",
+        requiresAll: ["accounts.view"],
+      },
+      {
+        label: "salesReport",
+        href: "/finance/sales-report",
+        phase: "M4",
+        requiresAll: ["reports.view", "invoices.view"],
+      },
+      {
+        label: "netProfit",
+        href: "/finance/net-profit",
+        phase: "M4",
+        requiresAll: ["reports.view", "accounts.view", "profit.view"],
+      },
+      // Accounts, Production report, and Reports temporarily hidden from sidebar; routes remain intact.
+    ],
+  },
+  {
     label: "factory",
     icon: Factory,
     links: [
@@ -96,27 +121,6 @@ export const navGroups: NavGroup[] = [
       { label: "production", href: "/production", phase: "M2" },
       { label: "purchaseOrders", title: "purchase", href: "/purchase-orders", phase: "M2" },
       { label: "suppliers", href: "/suppliers", phase: "M1" },
-    ],
-  },
-  {
-    label: "finance",
-    icon: Landmark,
-    links: [
-      { label: "accounts", href: "/accounts", phase: "M4" },
-      {
-        label: "salesReport",
-        href: "/finance/sales-report",
-        phase: "M4",
-        requiresAll: ["reports.view", "invoices.view"],
-      },
-      {
-        label: "productionReport",
-        href: "/finance/production-report",
-        phase: "M4",
-        requiresAll: ["reports.view"],
-        requiresAny: ["production.view", "accounts.view"],
-      },
-      { label: "reports", href: "/reports", phase: "M4" },
     ],
   },
   {
